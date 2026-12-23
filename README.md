@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # TESTING BOOTLOADER — final responsive OTA workspaces
 
 - Firmware OTA is the only OTA entry in the sidebar. It opens the MQTT or USART choice.
@@ -58,3 +59,6 @@ The relay staging buffer in the matching G0B0 firmware is 48 KiB, so the browser
 The combined package defaults to **STM32G0B1 master application update**. Select USART1 or USART2 according to the USB-to-TTL wiring. The browser sends `BOOT_MODE_ACTIVATE\r\n`, waits for `BL_READY`, and then sends the UPD1 image protocol.
 
 F103 relay mode remains available. Its valid RS485 routes are G0B1 LPUART2 or USART3; these are separate from the selected PC-side USART1/USART2 connection.
+=======
+# calon-ota
+>>>>>>> d7b15e1354436e76ccbbde882cfc75cf1c33f4c7
