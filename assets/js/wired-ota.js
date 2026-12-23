@@ -217,15 +217,36 @@
   async function enterBootloader() {
     state('Waking the bootloader (software)…');
     TBSerial.clear();
+    // Count what arrives, so a failure can say WHY (nothing at all / noise / other text).
+    let rxBytes = 0, sample = '', acked = false;
+    const offB = TBSerial.onBytes(b => {
+      rxBytes += b.length;
+      if (sample.length < 120) sample += String.fromCharCode.apply(null, Array.from(b)).replace(/[^\x20-\x7E]/g, '.');
+    });
     const until = Date.now() + 35000;
     let next = 0;
-    while (Date.now() < until) {
-      if (Date.now() >= next) { await TBSerial.write('BOOT_MODE_ACTIVATE\n'); next = Date.now() + 1000; }
-      const tok = await TBSerial.waitToken(['BL_READY', 'BOOT_MODE_ACTIVATED'], 400);
-      if (tok === 'BOOT_MODE_ACTIVATED') { log('Application acknowledged, restarting into the bootloader…'); next = Date.now() + 3000; }
-      if (tok === 'BL_READY') { await TBSerial.wait(30); TBSerial.clear(); return; }
+    try {
+      while (Date.now() < until) {
+        if (Date.now() >= next) { await TBSerial.write('BOOT_MODE_ACTIVATE\n'); next = Date.now() + 1000; }
+        const tok = await TBSerial.waitToken(['BL_READY', 'BOOT_MODE_ACTIVATED'], 400);
+        if (tok === 'BOOT_MODE_ACTIVATED') { acked = true; log('Application acknowledged, restarting into the bootloader…'); next = Date.now() + 3000; }
+        if (tok === 'BL_READY') { await TBSerial.wait(30); TBSerial.clear(); return; }
+      }
+    } finally { offB(); }
+    const baud = TBSettings.load().serialBaud || 115200;
+    let why;
+    if (rxBytes === 0) {
+      why = 'Nothing at all came back from the board. Check: (1) board powered; (2) adapter TX → board RX and adapter RX ← board TX ' +
+        '(swap them if unsure), GND connected; (3) the adapter is on USART1 (PA9/PA10) or USART2 (PA2/PA3); ' +
+        '(4) the MASTER BOOTLOADER is flashed at 0x08000000 — flash FLASH_PACKAGE\\1_MASTER.bat (a .bin written with the wrong address erases the bootloader).';
+    } else if (acked) {
+      why = 'The application accepted the request and restarted, but the bootloader never answered. The master bootloader is missing or overwritten: run FLASH_PACKAGE\\1_MASTER.bat (full erase + bootloader + application).';
+    } else if (!/[A-Z]{3,}/.test(sample)) {
+      why = `${rxBytes} bytes arrived but no readable text: wrong baud rate (set ${baud}, the board uses 115200) or electrical noise. Received: "${sample.slice(0, 60)}"`;
+    } else {
+      why = `The board answers, but with other firmware that does not know BOOT_MODE_ACTIVATE (it is not the CALON master application with bootloader support). Received: "${sample.slice(0, 80)}". Run FLASH_PACKAGE\\1_MASTER.bat.`;
     }
-    throw Error('No bootloader answer. Check the port, baud rate and wiring; the application must contain the BOOT_MODE_ACTIVATE support.');
+    throw Error(`No bootloader answer. ${why}`);
   }
 
   async function readVersion() {
