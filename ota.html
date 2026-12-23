@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firmware OTA | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/settings.js"></script>
+<script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/history.js"></script>
+<script defer src="assets/js/serial.js"></script>
+<script defer src="assets/js/wired-ota.js"></script>
+</head>
+<body data-page="ota"><div class="layout">
+<aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Master &amp; slave firmware</small></div></a>
+<div><div class="nav-title">Workspace</div><nav class="nav">
+<a href="dashboard.html" data-active-page="dashboard"><span>◫</span>Dashboard</a>
+<a href="connectivity.html" data-active-page="connectivity"><span>⚙</span>Connectivity</a>
+<a href="ota.html" data-active-page="ota"><span>⇧</span>Firmware OTA</a>
+<a href="devices.html" data-active-page="devices"><span>▣</span>Devices &amp; profiles</a>
+<a href="history.html" data-active-page="history"><span>◷</span>Transfer history</a></nav></div>
+<div class="sidebar-foot">WIRED<br><b id="footWired">—</b></div></aside>
+
+<main class="main">
+<header class="topbar"><div><div class="eyebrow">Step 2 of 2</div><h1>Firmware OTA</h1></div>
+<div class="top-actions"><div class="mode-tabs"><a class="active" href="ota.html">Wired</a><a href="mqtt-ota.html">Wireless</a></div><button class="iconbtn" data-theme-toggle>☾ Dark</button></div></header>
+
+<div class="transport-layout"><section class="transport-controls">
+
+<div class="panel"><div class="panel-head"><div><h2>1 · Connection</h2><p>Wired port and baud rate. Saved for every page.</p></div><div class="head-actions"><span id="linkState" class="badge">Not connected</span><button id="linkConnect" class="sm" type="button">Connect</button><button id="linkDisconnect" class="ghost sm" type="button" disabled>Disconnect</button></div></div>
+<div class="conn-row">
+ <select id="otaPort" aria-label="Port"><option value="">No port yet — press “Add port”</option></select>
+ <select id="otaBaud" aria-label="Baud rate"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select>
+ <button id="otaAddPort" class="ghost sm" type="button">Add port</button><button id="otaSave" class="ghost sm" type="button">Save</button>
+</div></div>
+
+<div class="panel"><div class="panel-head"><div><h2>2 · Firmware file</h2><p>Choose a .bin. The target is detected from the file.</p></div><div class="target-switch compact" aria-label="Detected target"><span id="tMaster">MASTER</span><span id="tSlave">SLAVE</span></div></div>
+<div class="field"><input id="binFile" type="file" accept=".bin,application/octet-stream"></div>
+<dl class="kv kv-2col" id="fileFacts"><dt>File</dt><dd id="fName">—</dd><dt>Size</dt><dd id="fSize">—</dd><dt>CRC32</dt><dd id="fCrc">—</dd><dt>Version</dt><dd id="fVer">—</dd></dl>
+<div class="hint" id="fNote">Master images are linked at 0x0800A000, slave images at 0x08005800.</div></div>
+
+<div class="panel"><div class="panel-head"><div><h2>3 · Device</h2><p>Installed versions. Reading wakes the bootloader by software — no reset button.</p></div><button id="readDevice" class="ghost" type="button" disabled>Read device</button></div>
+<dl class="kv kv-3col"><dt>Master app</dt><dd id="dMaster">—</dd><dt>Bootloader</dt><dd id="dBoot">—</dd><dt>Check</dt><dd id="dCheck">—</dd></dl>
+<div id="slaveBox" class="slave-box">
+ <dl class="kv kv-1"><dt>Slave firmware</dt><dd id="dSlaves">Read the device to list the slaves.</dd></dl>
+ <div class="progressline"><span>Slaves on the RS485 bus · tick the ones to flash</span><span><button id="selAll" class="ghost sm" type="button">All found</button> <button id="selNone" class="ghost sm" type="button">Clear</button></span></div>
+ <div id="slaveGrid" class="slave-grid"></div>
+ <div class="legend"><span class="chip-key present">found</span><span class="chip-key running">updating</span><span class="chip-key staged">verified, waiting</span><span class="chip-key ok">updated</span><span class="chip-key fail">failed</span></div>
+</div></div>
+
+</section>
+<aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2>Console</h2><p>Every step of the bootloader and the slaves, in plain words.</p></div><div class="console-tools"><label class="checkrow"><input id="rawLines" type="checkbox"> Raw protocol</label><button id="clearConsole" class="ghost" type="button">Clear</button></div></div>
+<pre id="console" class="live-console">Ready.</pre></div>
+
+<div class="panel flash-panel"><div class="panel-head"><div><h2>4 · Flash</h2><p id="flashHint">Connect, choose a file, then flash.</p></div><span class="tag">VERSION CHECKED</span></div>
+<div class="flash-row"><label class="checkrow"><input id="verifyAfter" type="checkbox" checked> Read the version back after flashing</label>
+<div class="actions"><button id="flashBtn" type="button" disabled>Flash</button><button id="runApp" class="ghost" type="button" disabled>Run application</button></div></div>
+<div class="progressline"><span id="stateText">Idle</span><b id="pctText">0%</b></div><progress id="progress" value="0" max="100"></progress></div>
+</aside></div>
+<div class="footer">TESTING BOOTLOADER · bank 1 runs, bank 2 receives — nothing is erased before the version and CRC are checked</div>
+</main></div>
+
+<div class="modal-back" id="verModal" role="dialog" aria-modal="true" aria-labelledby="verTitle"><div class="modal">
+<h2 id="verTitle">Older firmware</h2><p id="verText"></p><table class="ver-table" id="verTable"></table>
+<p id="verNote">Proceed replaces the newer firmware with this older one.</p>
+<div class="actions"><button id="verCancel" class="ghost" type="button">Cancel</button><button id="verProceed" class="danger" type="button">Proceed</button></div></div></div>
+<div class="toast" id="toast"></div></body></html>

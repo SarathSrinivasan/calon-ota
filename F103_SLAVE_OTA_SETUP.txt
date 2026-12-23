@@ -1,0 +1,59 @@
+F103 SLAVE OTA THROUGH G0B0 — WEBSITE CONFIGURATION
+===================================================
+
+Hardware route
+--------------
+PC USB-to-TTL adapter -> G0B0 USART2 (PA2/PA3), 115200 8-N-1.
+G0B0 USART1 (PA9/PA10) -> RS485 transceivers -> F103 USART1 (PA9/PA10).
+G0B0 RS485 DE/RE control: PB5.
+F103 RS485 DE/RE control: PA8.
+
+The browser always talks to the G0B0 on USART2. It never opens a direct serial
+connection to the F103. The selected destination controls what the G0B0 does.
+
+Website steps
+-------------
+1. Open Connectivity and authorize the USB-to-TTL adapter.
+2. Connect adapter TX to G0B0 PA3, adapter RX to G0B0 PA2, and GND to GND.
+3. Open USART Firmware OTA.
+4. Select "G0B0 master firmware" for a direct master update, or
+   "F103 slave firmware via G0B0 USART1 RS485" for a slave update.
+5. Select the correct BIN file. The F103 relay path accepts up to 48 KiB.
+6. Connect the authorized adapter and start the selected update.
+7. For F103 mode, wait for the G0B0 final SLAVE_OTA_SUCCESS result. Do not
+   disconnect the adapter or power down either board during transfer.
+
+F103 relay serial protocol
+--------------------------
+PC -> G0B0 USART2:
+  "SLAVE_OTA_START\r\n"
+G0B0 -> PC:
+  "SLAVE_OTA_READY\r\n"
+PC -> G0B0:
+  "UPD1" + uint32_le(image_length) + uint32_le(CRC32) + image bytes
+G0B0 -> PC:
+  "SLAVE_OTA_SUCCESS\r\n"
+or
+  "SLAVE_OTA_ERROR:<reason>\r\n"
+
+The website sends image bytes in 256-byte browser writes. There are no
+per-block acknowledgements from the G0B0 to the browser in this relay protocol.
+The G0B0 must buffer/validate the complete image, switch its USART1 RS485
+direction correctly, activate the F103 bootloader, relay the F103 UPD1 frame
+and block-level ACK/NAK exchange, then report the final result to the PC.
+
+Firmware compatibility warning
+-------------------------------
+This is a frontend-only ZIP. It cannot create the required relay behavior in
+the STM32 firmware. The G0B0 application must implement SLAVE_OTA_START,
+SLAVE_OTA_READY, the UPD1 staging receiver, RS485 forwarding, and final status
+strings. The F103 side must implement the matching USART1 RS485 bootloader
+protocol and software boot entry. The old direct F103 USB-UART workflow is not
+the route selected by this website.
+
+Validation performed on this package
+-------------------------------------
+JavaScript syntax is checked with Node.js. ZIP structure/integrity is checked.
+No physical STM32 boards, RS485 transceivers, or USB-UART adapter are available
+for hardware validation. Confirm baud rate, wiring, DE/RE polarity, flash
+layout, and matching firmware protocol on the actual boards before production.

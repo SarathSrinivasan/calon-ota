@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connectivity | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/settings.js"></script>
+<script src="assets/vendor/mqtt.min.js"></script>
+<script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/mqtt.js"></script>
+<script defer src="assets/js/serial.js"></script>
+<script defer src="assets/js/connectivity.js"></script>
+<script defer src="assets/js/terminal.js"></script>
+</head>
+<body data-page="connectivity"><div class="layout">
+<aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Master &amp; slave firmware</small></div></a>
+<div><div class="nav-title">Workspace</div><nav class="nav">
+<a href="dashboard.html" data-active-page="dashboard"><span>◫</span>Dashboard</a>
+<a href="connectivity.html" data-active-page="connectivity"><span>⚙</span>Connectivity</a>
+<a href="ota.html" data-active-page="ota"><span>⇧</span>Firmware OTA</a>
+<a href="devices.html" data-active-page="devices"><span>▣</span>Devices &amp; profiles</a>
+<a href="history.html" data-active-page="history"><span>◷</span>Transfer history</a></nav></div>
+<div class="sidebar-foot">WIRED<br><b id="footWired">No port selected</b><br><br>WIRELESS<br><span id="profileBroker">broker.hivemq.com:8884</span></div></aside>
+
+<main class="main">
+<header class="topbar"><div><div class="eyebrow">Step 1 of 2</div><h1>Connectivity</h1></div>
+<div class="top-actions"><div class="mode-tabs" role="tablist"><button type="button" data-mode="wired" class="active">Wired</button><button type="button" data-mode="wireless">Wireless</button></div><button class="iconbtn" data-theme-toggle>☾ Dark</button></div></header>
+
+<div class="transport-layout"><section class="transport-controls">
+
+<!-- ================= WIRED ================= -->
+<div id="wiredCfg" class="mode-pane">
+<div class="panel"><div class="panel-head"><div><h2>Wired connection</h2><p>USB-serial cable from this PC to the master board.</p></div><span class="tag">WIRED</span></div>
+<div class="grid2">
+ <div class="field"><label for="portSelect">Port</label><select id="portSelect"><option value="">No port yet — press “Add port”</option></select><span class="hint">The browser lists ports you have allowed. Use “Add port” the first time.</span></div>
+ <div class="field"><label for="baudSelect">Baud rate</label><select id="baudSelect"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select><span class="hint">Master bootloader and application use 115200.</span></div>
+</div>
+<div class="actions"><button id="addPort" class="ghost" type="button">Add port</button><button id="saveWired" type="button">Save</button><button id="testWired" class="ghost" type="button">Test connection</button></div>
+<div class="field" style="margin-top:12px"><label>Saved wired connection</label><strong id="wiredSaved" class="status muted">No port selected</strong></div>
+<div class="info">The firmware page uses this port. Wire adapter TX → board RX, adapter RX ← board TX, and connect GND. 3.3 V levels only.</div>
+<div class="wiring" aria-hidden="true"><span>PC · USB adapter</span><i></i><span>RS485 / UART</span><i></i><span>Master board</span></div>
+</div></div>
+
+<!-- ================= WIRELESS ================= -->
+<div id="wirelessCfg" class="mode-pane" hidden>
+<div class="panel"><div class="panel-head"><div><h2>Wireless connection</h2><p>MQTT broker reached by the board's EC200U modem.</p></div><span class="tag">WIRELESS</span></div>
+<div class="grid3"><div class="field"><label>Transport</label><select id="cfg_scheme"><option value="wss">WSS · secure</option><option value="ws">WS</option></select></div><div class="field"><label>Broker host</label><input id="cfg_host"></div><div class="field"><label>WebSocket port</label><input id="cfg_port" type="number" min="1" max="65535"></div></div>
+<div class="grid3"><div class="field"><label>Path</label><input id="cfg_path" placeholder="/mqtt"></div><div class="field"><label>Username</label><input id="cfg_username" autocomplete="off"></div><div class="field"><label>Password</label><input id="cfg_password" type="password" autocomplete="new-password"></div></div>
+<div class="grid3"><div class="field"><label>Device ID</label><input id="cfg_deviceId"></div><div class="field"><label>Client ID prefix</label><input id="cfg_clientId"></div><div class="field"><label>QoS</label><select id="cfg_qos"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div></div>
+<div class="grid2"><div class="field"><label>Publish topic (web → device)</label><input id="cfg_rxTopic"></div><div class="field"><label>Status topic (device → web)</label><input id="cfg_statusTopic"></div></div>
+<div class="field"><label>Broker URL</label><code id="mqttUrlPreview">wss://broker.hivemq.com:8884/mqtt</code></div>
+<div class="actions"><button id="saveWireless" type="button">Save</button><button id="mqttConnect" class="ghost" type="button">Test connection</button><button id="mqttDisconnect" class="ghost" type="button">Disconnect</button><span class="status-inline">Broker: <strong id="mqttConnection" class="status muted">Not connected</strong></span></div>
+<div class="wiring" aria-hidden="true"><span>This browser</span><i></i><span>MQTT broker</span><i></i><span>EC200U modem</span><i></i><span>Master board</span></div>
+</div></div>
+
+</section>
+<aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2>Console</h2><p>What the board and the broker send.</p></div><button id="clearConsole" class="ghost" type="button">Clear</button></div>
+<pre id="console" class="live-console">Ready.</pre></div>
+
+<div id="wiredTerm" class="panel term-panel"><div class="panel-head"><div><h2>Send message · wired</h2><p>Sent over the saved port. Replies appear in the console.</p></div><span id="wTermState" class="badge">Port closed</span></div>
+<div class="term-row">
+ <input id="wTermInput" class="term-input" placeholder="VER?   or in HEX:  56 45 52 3F" autocomplete="off" spellcheck="false">
+ <select id="wTermFmt" title="Data format"><option value="ascii">ASCII</option><option value="hex">HEX</option></select>
+ <select id="wTermEol" title="Line ending"><option value="none">No ending</option><option value="lf" selected>LF  \n</option><option value="crlf">CR LF  \r\n</option><option value="cr">CR  \r</option></select>
+ <button id="wTermSend" type="button">Send</button>
+</div>
+<div class="term-opts">
+ <label class="checkrow"><input type="checkbox" id="wTermRepeat"> Repeat every <input id="wTermEvery" class="term-num" type="number" min="50" step="50" value="1000"> ms</label>
+ <label class="checkrow"><input type="checkbox" id="wTermHex"> Received as HEX</label>
+ <label class="checkrow"><input type="checkbox" id="wTermEcho" checked> Show sent</label>
+</div>
+<div class="quick"><div class="quick-head"><span>Quick send</span><span class="quick-tools"><button id="wQuickAdd" class="ghost sm" type="button">+ Save current</button><button id="wTermOpen" class="ghost sm" type="button">Open port</button><button id="wTermClose" class="ghost sm" type="button" disabled>Close port</button></span></div><div id="wQuick" class="quick-list"></div></div>
+</div>
+
+<div id="wirelessTerm" class="panel term-panel" hidden><div class="panel-head"><div><h2>Send message · wireless</h2><p>Publishes to <code id="mTermTopic">—</code>. Replies appear in the console.</p></div><span id="mTermState" class="badge">Broker not connected</span></div>
+<div class="term-row">
+ <input id="mTermInput" class="term-input" placeholder="Message to publish" autocomplete="off" spellcheck="false">
+ <select id="mTermFmt" title="Data format"><option value="ascii">ASCII</option><option value="hex">HEX</option></select>
+ <select id="mTermEol" title="Line ending"><option value="none" selected>No ending</option><option value="lf">LF  \n</option><option value="crlf">CR LF  \r\n</option><option value="cr">CR  \r</option></select>
+ <button id="mTermSend" type="button">Publish</button>
+</div>
+<div class="term-opts">
+ <label class="checkrow"><input type="checkbox" id="mTermRepeat"> Repeat every <input id="mTermEvery" class="term-num" type="number" min="200" step="100" value="2000"> ms</label>
+ <label class="checkrow"><input type="checkbox" id="mTermHex"> Received as HEX</label>
+ <label class="checkrow"><input type="checkbox" id="mTermEcho" checked> Show sent</label>
+</div>
+<div class="quick"><div class="quick-head"><span>Quick send</span><span class="quick-tools"><button id="mQuickAdd" class="ghost sm" type="button">+ Save current</button><button id="mTermOpen" class="ghost sm" type="button">Connect broker</button><button id="mTermClose" class="ghost sm" type="button" disabled>Disconnect</button></span></div><div id="mQuick" class="quick-list"></div></div>
+</div>
+</aside></div>
+<div class="footer">TESTING BOOTLOADER · choose the link here, then flash on the Firmware OTA page</div>
+</main></div><div class="toast" id="toast"></div></body></html>
