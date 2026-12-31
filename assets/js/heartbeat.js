@@ -191,14 +191,19 @@
  const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000));const h=Math.floor(s/3600);return `${h?h+':':''}${pad2(Math.floor(s/60)%60)}:${pad2(s%60)}`};
  const MAX_ROWS=500000;
  let session=null;                  // {start, first, end, rows:[[Date,source,isHb,data]], mode, saved}
- function sessionStart(m){session={start:new Date(),first:null,end:null,rows:[],mode:m,saved:false};renderSession()}
- function sessionAdd(src,data,isHb){
+ function sessionStart(m){session={start:new Date(),first:null,end:null,rows:[],mode:m,saved:false,lines:0,bytes:0};renderSession()}
+ /* nBytes: real size when known (HEX chunks, MQTT payloads); text lines + CR LF otherwise */
+ function sessionAdd(src,data,isHb,nBytes){
   if(!session||session.end)return;
   const t=new Date();if(!session.first)session.first=t;
+  session.lines++;session.bytes+=nBytes!=null?nBytes:String(data).length+2;      // "Received" card
   if(session.rows.length<MAX_ROWS)session.rows.push([t,src,isHb,data]);
   else if(session.rows.length===MAX_ROWS){session.rows.push([t,src,false,'… session limit reached, later lines are only in the console …'])}
  }
+ const sizeText=n=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(2)} MB`;
  function renderSession(){
+  const rx=$('cRx'),rb=$('cRxBytes');
+  if(rx){rx.textContent=`${(session?session.lines:0).toLocaleString()} lines`;rb.textContent=sizeText(session?session.bytes:0)}
   const e=$('cSession');if(!e)return;
   if(!session){e.textContent='—';return}
   if(!session.first){e.textContent=session.end?'—':'waiting…';return}
@@ -244,7 +249,7 @@
   if(r.last)r.intervals.push(now-r.last);if(r.intervals.length>20)r.intervals.shift();
   r.last=now;r.count++;r.size=b.length;r.text=d.text;
   const shown=cfg.hex||d.binary?hex(b,4000):d.text;
-  if(!silent){log(shown);sessionAdd(topic,shown,true)}      // only time + data
+  if(!silent){log(shown);sessionAdd(topic,shown,true,b.length)}      // only time + data
   showLast(key,shown);
   render();
  }
@@ -265,7 +270,7 @@
    sessionAdd(source,l,hb);                     // every line goes into the session CSV
    if(hb)onMessage(source,enc.encode(l),true);
   });
-  TBSerial.onBytes(b=>{if(mine()&&cfg.hex){const h=hex(b,100000);log(h);const hb=passes(new TextDecoder().decode(b));sessionAdd(source,h,hb);if(hb)onMessage(source,b,true)}});
+  TBSerial.onBytes(b=>{if(mine()&&cfg.hex){const h=hex(b,100000);log(h);const hb=passes(new TextDecoder().decode(b));sessionAdd(source,h,hb,b.length);if(hb)onMessage(source,b,true)}});
   /* port lost (unplugged, Bluetooth dropped): end the session and save it */
   TBSerial.onState(open=>{if(!open&&(link==='wired'||link==='bluetooth')){log(`${link==='wired'?'Wired port':'Bluetooth'} closed`);link=null;setStatus('Disconnected',false);sessionEnd()}});
  }

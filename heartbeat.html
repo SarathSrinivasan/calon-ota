@@ -9,7 +9,7 @@
 .hb-dot.on{background:#2ecc71;box-shadow:0 0 6px #2ecc71}
 .hb-dot.off{background:#e74c3c}
 .hb-empty{padding:18px;text-align:center;opacity:.7}
-.hb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.hb-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
 .hb-stats div{border:1px solid var(--line,rgba(128,128,128,.25));border-radius:10px;padding:10px 12px}
 .hb-stats small{display:block;opacity:.75}
 .hb-stats strong{display:block;font-size:18px;margin-top:2px}
@@ -117,6 +117,7 @@
  <div><small>Session time</small><strong id="cSession">&mdash;</strong></div>
  <div><small>Online</small><strong id="cOnline">0 / 0</strong></div>
  <div><small>Heartbeats</small><strong id="cCount">0</strong></div>
+ <div title="Everything received from the port in this session (debug lines included)"><small>Received</small><strong id="cRx">0</strong><small id="cRxBytes">0 B</small></div>
  <div><small>Last heartbeat</small><strong id="cLast">&mdash;</strong></div>
 </div>
 <div style="overflow:auto"><table class="hb-table"><thead><tr><th>Status</th><th>Source</th><th>Last seen</th><th>Interval</th><th>Count</th><th>Size</th></tr></thead>
