@@ -48,7 +48,7 @@
  }
  function consoleTools(pre){
   const panel=pre.closest('.panel');if(!panel||pre.dataset.tools)return;pre.dataset.tools='1';
-  let paused=false,saved=0,newLines=0,lastLen=pre.textContent.length,trimming=false;
+  let paused=false,newLines=0,lastLen=pre.textContent.length,trimming=false,lastSeen=pre.textContent;
   let lastText=pre.textContent,archive=pre.textContent,since=new Date();
   const wrap=document.createElement('span');wrap.className='con-btns';
   const mk=(text,title)=>{const b=document.createElement('button');b.type='button';b.className='ghost sm';b.textContent=text;b.title=title;return b};
@@ -100,8 +100,30 @@
    clear.onclick=()=>{pre.textContent='Console cleared.'};
    panel.querySelector('.panel-head')?.append(wrap,clear);
   }else clear.before(wrap);
-  pause.onclick=()=>{paused=!paused;if(paused){saved=pre.scrollTop;newLines=0;pause.textContent='▶ Resume';pause.classList.add('on');}
-   else{pause.textContent='⏸ Stop';pause.classList.remove('on');pre.scrollTop=pre.scrollHeight;}};
+  /* ---- Stop: freeze the VIEW only. A snapshot is shown in place of the
+   * console; the real console stays hidden and keeps receiving, so data,
+   * Record and Save log continue in the background. Resume shows it all. ---- */
+  let frozen=null;
+  const setFrozenText=t=>{if(frozen){const atEnd=frozen.scrollTop+frozen.clientHeight>=frozen.scrollHeight-4;frozen.textContent=t;if(atEnd)frozen.scrollTop=frozen.scrollHeight}};
+  function freeze(){
+   const h=pre.offsetHeight,cs=getComputedStyle(pre);
+   frozen=document.createElement('pre');
+   frozen.className=pre.className;frozen.dataset.tools='1';frozen.setAttribute('aria-label','Console (stopped)');
+   frozen.style.cssText=`height:${h}px;min-height:${h}px;max-height:${h}px;margin:${cs.margin};flex:${cs.flex};overflow:auto;opacity:.92;outline:2px dashed rgba(192,57,43,.55);outline-offset:-2px`;
+   frozen.textContent=pre.textContent;
+   pre.before(frozen);frozen.scrollTop=pre.scrollTop;
+   pre.style.display='none';
+  }
+  function unfreeze(){
+   if(frozen){frozen.remove();frozen=null}
+   pre.style.display='';pre.scrollTop=pre.scrollHeight;
+  }
+  pause.onclick=()=>{
+   paused=!paused;
+   if(paused){newLines=0;freeze();pause.textContent='▶ Resume';pause.classList.add('on');pause.title='The view is stopped. Data keeps arriving in the background (Record and Save log still get it). Press to show it.';}
+   else{unfreeze();pause.textContent='⏸ Stop';pause.classList.remove('on');pause.title='Stop the view so you can read; data, Record and Save log keep running in the background';}
+  };
+  pause.title='Stop the view so you can read; data, Record and Save log keep running in the background';
   save.onclick=async()=>{
    const now=new Date();
    const title=(document.querySelector('.topbar h1')?.textContent||document.title).trim();
@@ -126,10 +148,13 @@
    if(archive.length>MAX_ARCHIVE)archive='… older lines removed …\n'+archive.slice(-Math.floor(MAX_ARCHIVE*0.9));
    if(t.length>MAX_CHARS){trimming=true;const keep=t.slice(-Math.floor(MAX_CHARS*0.8));pre.textContent='… older messages removed from the view (Save log still has them) …\n'+keep.slice(keep.indexOf('\n')+1);trimming=false;}
    lastText=pre.textContent;
-   if(paused){newLines+=Math.max(0,(t.length-lastLen)>0?(t.slice(lastLen).match(/\n/g)||[]).length:0);pre.scrollTop=saved;pause.textContent=`▶ Resume (${newLines} new)`;}
-   lastLen=pre.textContent.length;
+   if(paused){
+    if(t.startsWith(lastSeen))newLines+=(t.slice(lastSeen.length).match(/\n/g)||[]).length;
+    else setFrozenText(pre.textContent);           // Clear pressed while stopped: show it
+    pause.textContent=`▶ Resume (${newLines} new)`;
+   }
+   lastSeen=pre.textContent;lastLen=lastSeen.length;
   }).observe(pre,{childList:true,characterData:true,subtree:true});
-  pre.addEventListener('scroll',()=>{if(paused)saved=pre.scrollTop;});
  }
 
  document.addEventListener('DOMContentLoaded',()=>{
