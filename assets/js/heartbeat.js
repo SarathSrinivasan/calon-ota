@@ -193,7 +193,11 @@
   if(!silent)log(cfg.hex?hex(b,400):(d.binary?hex(b,400):d.text));      // only time + data
   render();
  }
- const passes=line=>{const f=(cfg.lineFilter||'').trim();return !f||line.includes(f)};
+ /* Is this line a heartbeat (Devices table)? The master also prints its debug
+  * on the same port (TX REQ, AT commands, SIZE=, CRC OK ...) about 10 lines per
+  * second; those must never become a "device". With the field empty, the
+  * firmware heartbeat packet CALON$...,<station id>,... is detected by itself. */
+ const passes=line=>{const f=(cfg.lineFilter||'').trim();return f?line.includes(f):stationOf(line)!==null};
  function hookSerial(){
   if(!window.TBSerial)return;
   const mine=()=>link==='wired'||link==='bluetooth';
