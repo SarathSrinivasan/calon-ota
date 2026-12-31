@@ -191,7 +191,7 @@
  const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000));const h=Math.floor(s/3600);return `${h?h+':':''}${pad2(Math.floor(s/60)%60)}:${pad2(s%60)}`};
  const MAX_ROWS=500000;
  let session=null;                  // {start, first, end, rows:[[Date,source,isHb,data]], mode, saved}
- function sessionStart(m){session={start:new Date(),first:null,end:null,rows:[],mode:m,saved:false,lines:0,bytes:0};renderSession()}
+ function sessionStart(m,why){session={start:new Date(),first:null,end:null,rows:[],mode:m,saved:false,lines:0,bytes:0,why:why||'connect'};renderSession()}
  /* nBytes: real size when known (HEX chunks, MQTT payloads); text lines + CR LF otherwise */
  function sessionAdd(src,data,isHb,nBytes){
   if(!session||session.end)return;
@@ -203,7 +203,8 @@
  const sizeText=n=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(2)} MB`;
  function renderSession(){
   const rx=$('cRx'),rb=$('cRxBytes');
-  if(rx){rx.textContent=`${(session?session.lines:0).toLocaleString()} lines`;rb.textContent=sizeText(session?session.bytes:0)}
+  if(rx){rx.textContent=`${(session?session.lines:0).toLocaleString()} lines`;
+   rb.textContent=sizeText(session?session.bytes:0)+(session?` · since ${timePart(session.start)}${session.why==='clear'?' (Clear)':''}`:'')}
   const e=$('cSession');if(!e)return;
   if(!session){e.textContent='—';return}
   if(!session.first){e.textContent=session.end?'—':'waiting…';return}
@@ -431,7 +432,7 @@
    * A connected link stays connected; counting starts again from the next data. */
   $('hbReset').addEventListener('click',()=>{
    devices.clear();total=0;lastAt=0;
-   if(session){if(session.end||!link)session=null;else sessionStart(session.mode)}
+   if(session){if(session.end||!link)session=null;else sessionStart(session.mode,'clear')}
    $('hbLastSrc').textContent='—';$('hbLastTime').textContent='waiting for data…';$('hbLastData').textContent='—';
    render();toast(link?'Cleared. Counting again from the next data.':'Cleared.');
   });
