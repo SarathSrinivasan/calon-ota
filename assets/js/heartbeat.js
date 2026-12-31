@@ -426,8 +426,15 @@
    try{const w=TBSettings.load();Object.assign(cfg,{preset:'custom',scheme:w.scheme,host:w.host,port:w.port,path:w.path,username:w.username,password:w.password});save(cfg);toForm();toast('Copied from the wireless firmware settings')}
    catch{toast('Could not read the wireless firmware settings')}
   });
-  $('hbReset').addEventListener('click',()=>{devices.clear();total=0;lastAt=0;
-   $('hbLastSrc').textContent='—';$('hbLastTime').textContent='waiting for data…';$('hbLastData').textContent='—';render()});
+  /* Clear = reset everything in this panel: table, Heartbeats, Received,
+   * Session time, Last heartbeat and the data kept for "Save session CSV".
+   * A connected link stays connected; counting starts again from the next data. */
+  $('hbReset').addEventListener('click',()=>{
+   devices.clear();total=0;lastAt=0;
+   if(session){if(session.end||!link)session=null;else sessionStart(session.mode)}
+   $('hbLastSrc').textContent='—';$('hbLastTime').textContent='waiting for data…';$('hbLastData').textContent='—';
+   render();toast(link?'Cleared. Counting again from the next data.':'Cleared.');
+  });
   $('hbCsv').addEventListener('click',csv);
   $('hbSaveNow').addEventListener('click',()=>saveSession(session,false));
   $('hbMoreBtn').addEventListener('click',()=>{cfg.more=!cfg.more;save(cfg);applyMore()});
