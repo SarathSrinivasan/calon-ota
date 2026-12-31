@@ -15,12 +15,13 @@
 .hb-stats small{display:block;opacity:.75}
 .hb-stats strong{display:block;font-size:18px;margin-top:2px}
 .hb-warn{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(231,76,60,.12);color:#c0392b;font-size:12px}
-.hb-warn[hidden]{display:none}
+.hb-warn[hidden],.hb-pane[hidden]{display:none!important}
 @media (max-width:900px){.hb-stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 <script src="assets/js/settings.js"></script>
 <script src="assets/vendor/wireless.min.js"></script>
 <script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/serial.js"></script>
 <script defer src="assets/js/heartbeat.js"></script>
 <script defer src="assets/js/icons.js"></script>
 </head>
@@ -34,14 +35,33 @@
 <a href="console.html" data-active-page="console"><span>&#9658;</span>Live console</a>
 <a href="heartbeat.html" data-active-page="connectivity"><span>&#9829;</span>Heartbeat</a>
 <a href="history.html" data-active-page="history"><span>&#9719;</span>Transfer history</a></nav></div>
-<div class="sidebar-foot">HEARTBEAT BROKER<br><b id="sideBroker">not configured</b></div></aside>
+<div class="sidebar-foot">HEARTBEAT SOURCE<br><b id="sideBroker">not configured</b></div></aside>
 <main class="main">
 <header class="topbar"><div><div class="eyebrow">Live monitoring</div><h1>Heartbeat</h1></div>
-<div class="top-actions"><span class="pill"><i class="dot" id="hbDot"></i><span id="hbHeaderStatus">Not connected</span></span><button class="iconbtn" data-theme-toggle>&#9790; Dark</button></div></header>
+<div class="top-actions"><div class="mode-tabs" role="tablist"><button type="button" data-hbmode="wired"><i class="ic" data-ic="wired" data-size="16"></i>Wired</button><button type="button" data-hbmode="bluetooth"><i class="ic" data-ic="bluetooth" data-size="16"></i>Bluetooth</button><button type="button" data-hbmode="wireless"><i class="ic" data-ic="wireless" data-size="16"></i>Wireless</button></div>
+<span class="pill"><i class="dot" id="hbDot"></i><span id="hbHeaderStatus">Not connected</span></span><button class="iconbtn" data-theme-toggle>&#9790; Dark</button></div></header>
 
 <div class="transport-layout"><section class="transport-controls">
 
-<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="wireless"></i>1 &middot; Connect</h2><p>Pick a saved device, a public broker or your own broker.</p></div><span class="tag">MQTT</span></div>
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="link"></i>1 &middot; Connect</h2><p id="hbModeHint">Choose the link, pick a saved device, press Connect.</p></div><span class="tag" id="hbModeTag">WIRELESS</span></div>
+
+<!-- ===== WIRED ===== -->
+<div id="hbPaneWired" class="hb-pane" hidden>
+<div class="grid2">
+ <div class="field"><label for="hbWPort">Saved port</label><select id="hbWPort"><option value="">No port allowed yet &mdash; press &ldquo;Add port&rdquo;</option></select><span class="hint">Ports this browser is allowed to use. The one saved on Connectivity is preselected.</span></div>
+ <div class="field"><label for="hbBaud">Baud rate</label><select id="hbBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></div>
+</div>
+<div class="actions"><button id="hbAddPort" class="ghost" type="button">Add port</button></div>
+</div>
+
+<!-- ===== BLUETOOTH ===== -->
+<div id="hbPaneBt" class="hb-pane" hidden>
+<div class="field"><label for="hbBtDev">Saved Bluetooth device</label><select id="hbBtDev"></select><span class="hint" id="hbBtHint">Devices this browser remembers. &ldquo;Choose new device&hellip;&rdquo; opens the browser&rsquo;s Bluetooth list.</span></div>
+<div class="actions"><button id="hbBtChoose" class="ghost" type="button">Choose new device</button></div>
+</div>
+
+<!-- ===== WIRELESS ===== -->
+<div id="hbPaneWireless" class="hb-pane">
 <div class="field"><label for="hbDevice">Saved device</label><select id="hbDevice"><option value="">&mdash; none, enter the broker below &mdash;</option></select><span class="hint">From Devices &amp; profiles. Fills the broker, login and topic.</span></div>
 <div class="grid2">
  <div class="field"><label for="hbPreset">Broker</label><select id="hbPreset">
@@ -60,22 +80,25 @@
  <div class="field"><label for="hbUser">Username</label><input id="hbUser" autocomplete="off"></div>
  <div class="field"><label for="hbPass">Password</label><input id="hbPass" type="password" autocomplete="new-password"></div>
 </div>
+<div class="field"><label>Broker URL</label><code id="hbUrl">&mdash;</code><span id="hbPortWarn" class="hb-warn" hidden></span></div>
+</div>
+
 <div class="grid2">
- <div class="field"><label>Broker URL</label><code id="hbUrl">&mdash;</code><span id="hbPortWarn" class="hb-warn" hidden></span></div>
+ <div class="field"><label for="hbFilter">Only lines containing (wired / Bluetooth)</label><input id="hbFilter" placeholder="empty = every line, e.g. CALON$" autocomplete="off" spellcheck="false"></div>
  <div class="field"><label for="hbOffline">Offline after (s)</label><input id="hbOffline" type="number" min="2" max="3600" value="30"></div>
 </div>
 <div class="actions"><button id="hbConnect" type="button">Connect</button><button id="hbDisconnect" class="ghost" type="button" disabled>Disconnect</button><button id="hbCopyOta" class="ghost" type="button" title="Copy host, port, path and login from the wireless firmware settings">Copy firmware settings</button><span class="status-inline">Status: <strong id="hbStatus" class="status muted">Not connected</strong></span></div>
 </div>
 
-<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="master"></i>2 &middot; Devices</h2><p>One row per topic, updated every second.</p></div><span class="quick-tools"><button id="hbCsv" class="ghost sm" type="button">CSV</button><button id="hbReset" class="ghost sm" type="button">Clear</button></span></div>
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="master"></i>2 &middot; Devices</h2><p>One row per source, updated every second.</p></div><span class="quick-tools"><button id="hbCsv" class="ghost sm" type="button">CSV</button><button id="hbReset" class="ghost sm" type="button">Clear</button></span></div>
 <div class="hb-stats">
- <div><small>Broker</small><strong id="cBroker">Not connected</strong></div>
+ <div><small>Link</small><strong id="cBroker">Not connected</strong></div>
  <div><small>Online</small><strong id="cOnline">0 / 0</strong></div>
  <div><small>Messages</small><strong id="cCount">0</strong></div>
  <div><small>Last heartbeat</small><strong id="cLast">&mdash;</strong></div>
 </div>
-<div style="overflow:auto"><table class="hb-table"><thead><tr><th>Status</th><th>Device / topic</th><th>Last seen</th><th>Interval</th><th>Count</th><th>Size</th><th>Latest data</th></tr></thead>
-<tbody id="hbRows"><tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to publish.</td></tr></tbody></table></div>
+<div style="overflow:auto"><table class="hb-table"><thead><tr><th>Status</th><th>Source</th><th>Last seen</th><th>Interval</th><th>Count</th><th>Size</th><th>Latest data</th></tr></thead>
+<tbody id="hbRows"><tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to send.</td></tr></tbody></table></div>
 </div>
 
 </section>

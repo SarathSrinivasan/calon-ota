@@ -1,18 +1,25 @@
 (() => {
- /* Heartbeat monitor. Separate settings and its own MQTT client, so the
-  * firmware-update pages and their saved settings are not touched. */
+ /* Heartbeat monitor over Wired (USB serial), Bluetooth or Wireless (MQTT).
+  * Read only: nothing is sent to the device. Own settings key and its own MQTT
+  * client, so the firmware-update pages and their settings are not touched.
+  * Wired / Bluetooth use the shared link in serial.js (same as the other pages). */
  const KEY='testingBootloader.heartbeat.v1';
  const PRESETS={
   hivemq:{scheme:'wss',host:'broker.hivemq.com',port:'8884',path:'/mqtt'},
   emqx:{scheme:'wss',host:'broker.emqx.io',port:'8084',path:'/mqtt'}
  };
- const defaults={preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false};
+ const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',filter:''};
+ const MODES={wired:'WIRED',bluetooth:'BLUETOOTH',wireless:'WIRELESS'};
  const $=id=>document.getElementById(id);
  const load=()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaults}}};
  const save=s=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
  let cfg=load(), client=null, connected=false, total=0, lastAt=0;
- const devices=new Map();           // topic -> record
+ let link=null;                     // null | 'wireless' | 'wired' | 'bluetooth' (what this page opened)
+ let source='';                     // name shown in the table for wired / Bluetooth data
+ let ports=[], btList=[];
+ const devices=new Map();           // source/topic -> record
  const MAX_LOG=400;
+ const enc=new TextEncoder();
 
  const urlOf=c=>{let p=c.path||'';if(p&&!p.startsWith('/'))p='/'+p;return `${c.scheme}://${c.host}:${c.port}${p}`};
  /* A browser can only use the broker's WebSocket listener. 1883 / 8883 are the
@@ -26,22 +33,88 @@
  const stamp=()=>new Date().toLocaleTimeString();
  const log=t=>{const el=$('hbLog');if(!el)return;el.textContent+=`\n[${stamp()}] ${t}`;
   const lines=el.textContent.split('\n');if(lines.length>MAX_LOG)el.textContent=lines.slice(-MAX_LOG).join('\n');el.scrollTop=el.scrollHeight};
+ const toast=m=>window.tbToast?.(m);
 
  function setStatus(text,ok){
   connected=!!ok;
   const s=$('hbStatus');if(s){s.textContent=text;s.className='status '+(ok?'good':'muted')}
-  const h=$('hbHeaderStatus');if(h)h.textContent='Heartbeat · '+text.toLowerCase();
+  const h=$('hbHeaderStatus');if(h)h.textContent=`Heartbeat · ${(link||cfg.mode)} · ${text.toLowerCase()}`;
   const d=$('hbDot');if(d)d.className='dot '+(ok?'good':'');
   $('cBroker').textContent=text;
-  $('hbConnect').disabled=!!client;$('hbDisconnect').disabled=!client;
+  const busy=!!(client||link);
+  $('hbConnect').disabled=busy;$('hbDisconnect').disabled=!busy;
+  for(const id of ['hbWPort','hbBaud','hbAddPort','hbBtDev','hbBtChoose'])if($(id))$(id).disabled=busy;
+ }
+ function sideText(){
+  const e=$('sideBroker');if(!e)return;
+  if(cfg.mode==='wired'){const p=ports[Number($('hbWPort').value)];e.textContent=p?`Wired · ${TBSerial.label(p.getInfo?.())}`:'Wired · no port'}
+  else if(cfg.mode==='bluetooth')e.textContent=`Bluetooth · ${btName()||'no device'}`;
+  else e.textContent=cfg.host?`${cfg.host}:${cfg.port}`:'not configured';
  }
 
- /* ---- form <-> settings ---- */
+ /* ---- mode tabs ---- */
+ function showMode(m){
+  if(!MODES[m])m='wireless';
+  if(link&&link!==m){toast('Disconnect first, then change the link.');return}
+  cfg.mode=m;save(cfg);
+  document.querySelectorAll('[data-hbmode]').forEach(b=>b.classList.toggle('active',b.dataset.hbmode===m));
+  $('hbPaneWired').hidden=m!=='wired';$('hbPaneBt').hidden=m!=='bluetooth';$('hbPaneWireless').hidden=m!=='wireless';
+  $('hbCopyOta').hidden=m!=='wireless';
+  $('hbModeTag').textContent=MODES[m];
+  $('hbModeHint').textContent=m==='wired'?'USB-serial cable to the board. Pick a saved port, press Connect.'
+   :m==='bluetooth'?'Bluetooth serial module on the board. Pick a saved device, press Connect.'
+   :'MQTT broker. Pick a saved device, a public broker or your own broker.';
+  if(m==='wired')refreshPorts();if(m==='bluetooth')refreshBt();
+  sideText();setStatus(connected?'Connected':'Not connected',connected);
+ }
+
+ /* ---- wired: saved ports ---- */
+ async function refreshPorts(){
+  const sel=$('hbWPort');if(!sel||!window.TBSerial)return;
+  const c=TBSettings.load();
+  try{ports=await TBSerial.grantedPorts()}catch{ports=[]}
+  sel.textContent='';
+  if(!ports.length){const o=document.createElement('option');o.value='';o.textContent='No port allowed yet — press “Add port”';sel.appendChild(o)}
+  ports.forEach((p,i)=>{const q=p.getInfo?.()||{};const o=document.createElement('option');o.value=String(i);
+   const isSaved=q.usbVendorId===c.serialVendorId&&q.usbProductId===c.serialProductId;
+   o.textContent=`${TBSerial.label(q)} · port ${i+1}${isSaved?'  (saved)':''}`;o.selected=isSaved;sel.appendChild(o)});
+  $('hbBaud').value=String(cfg.baud||c.serialBaud||115200);
+  sideText();
+ }
+ async function addPort(){
+  try{await TBSerial.authorize($('hbBaud').value);await refreshPorts();log('Port added.')}
+  catch(e){if(e.name!=='NotFoundError'){log('ERROR: '+e.message);toast(e.message)}}
+ }
+
+ /* ---- bluetooth: saved devices ---- */
+ const btName=()=>{const v=$('hbBtDev')?.value;if(v&&v!=='last'&&btList[Number(v)])return btList[Number(v)].name||'Bluetooth device';return TBSerial?.bluetoothName?.()||''};
+ async function refreshBt(){
+  const sel=$('hbBtDev');if(!sel||!window.TBSerial)return;
+  btList=[];
+  if(navigator.bluetooth?.getDevices){try{btList=await navigator.bluetooth.getDevices()}catch{btList=[]}}
+  const last=TBSerial.bluetoothName();
+  sel.textContent='';
+  btList.forEach((d,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=(d.name||'Bluetooth device')+(d.name&&d.name===last?'  (saved)':'');o.selected=!!(d.name&&d.name===last);sel.appendChild(o)});
+  if(!btList.length){const o=document.createElement('option');o.value='last';
+   o.textContent=last?`${last}  (saved — the browser asks to confirm it on Connect)`:'No device chosen yet — press “Choose new device”';sel.appendChild(o)}
+  $('hbBtHint').textContent=navigator.bluetooth?.getDevices
+   ?'Devices this browser remembers. “Choose new device” opens the browser’s Bluetooth list.'
+   :'This browser cannot list remembered devices, so it asks you to pick the module when you press Connect.';
+  sideText();
+ }
+ async function chooseBt(){
+  try{TBSerial.setMode('bluetooth');const n=await TBSerial.chooseBluetooth();await refreshBt();
+   const i=btList.findIndex(d=>d===TBSerial.currentBluetoothDevice?.()||d.name===n);if(i>=0)$('hbBtDev').value=String(i);
+   log(`Bluetooth device chosen: ${n}`);sideText()}
+  catch(e){log('ERROR: '+e.message);toast(e.message)}
+ }
+
+ /* ---- wireless form <-> settings ---- */
  const FIELDS={hbScheme:'scheme',hbHost:'host',hbPort:'port',hbPath:'path',hbUser:'username',hbPass:'password',hbTopic:'topic'};
  function toForm(){
   $('hbPreset').value=cfg.preset;
   for(const [id,k] of Object.entries(FIELDS))$(id).value=cfg[k]??'';
-  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;
+  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.filter||'';
   const custom=cfg.preset==='custom';
   for(const id of ['hbScheme','hbHost','hbPort','hbPath'])$(id).disabled=!custom;
   refreshUrl();
@@ -49,16 +122,16 @@
  function fromForm(){
   for(const [id,k] of Object.entries(FIELDS))cfg[k]=$(id).value.trim();
   cfg.offlineAfter=Math.max(2,Number($('hbOffline').value)||30);
-  cfg.hex=$('hbHex').checked;
+  cfg.hex=$('hbHex').checked;cfg.filter=$('hbFilter').value;cfg.baud=$('hbBaud').value;
   save(cfg);refreshUrl();
  }
  function refreshUrl(){
   $('hbUrl').textContent=cfg.host?urlOf(cfg):'—';
-  $('sideBroker').textContent=cfg.host?`${cfg.host}:${cfg.port}`:'not configured';
   const w=$('hbPortWarn');if(w){const m=portProblem(cfg);w.hidden=!m;w.textContent=m||''}
+  sideText();
  }
 
- /* ---- saved devices (Devices & profiles), read only ---- */
+ /* ---- wireless: saved devices (Devices & profiles), read only ---- */
  const DKEY='testingBootloader.devices.v1';
  const savedDevices=()=>{try{const a=JSON.parse(localStorage.getItem(DKEY)||'[]');return Array.isArray(a)?a.filter(d=>d&&d.deviceId&&d.host):[]}catch{return[]}};
  function fillDeviceList(){
@@ -100,7 +173,7 @@
   return {text:hex(b),id:null,binary:true};
  }
 
- /* ---- receive ---- */
+ /* ---- receive (all links) ---- */
  function onMessage(topic,payload){
   const b=bytesOf(payload),d=describe(b),now=Date.now();
   total++;lastAt=now;
@@ -112,23 +185,57 @@
   log(`${topic} (${b.length} B) ${cfg.hex?hex(b,200):(d.binary?hex(b,48):d.text)}`);
   render();
  }
+ const passes=line=>{const f=(cfg.filter||'').trim();return !f||line.includes(f)};
+ function hookSerial(){
+  if(!window.TBSerial)return;
+  TBSerial.onLine(l=>{if((link==='wired'||link==='bluetooth')&&!cfg.hex&&!l.startsWith('[link error]')&&passes(l))onMessage(source,enc.encode(l));
+   if((link==='wired'||link==='bluetooth')&&l.startsWith('[link error]'))log(l)});
+  TBSerial.onBytes(b=>{if((link==='wired'||link==='bluetooth')&&cfg.hex)onMessage(source,b)});
+  TBSerial.onState(open=>{if(!open&&(link==='wired'||link==='bluetooth')){log(`${link==='wired'?'Wired port':'Bluetooth'} closed`);link=null;setStatus('Disconnected',false)}});
+ }
 
  /* ---- connect ---- */
- function connect(){
-  if(typeof mqtt==='undefined'){window.tbToast?.('The wireless library did not load. Check the assets/vendor folder.');return}
+ async function connectSerial(m){
+  if(!window.TBSerial){toast('The link library did not load (serial.js).');return}
+  if(TBSerial.isOpen()){toast('The wired / Bluetooth link is already open in this tab. Close it first.');return}
   fromForm();
-  if(!cfg.host||!cfg.port){window.tbToast?.('Enter the broker host and WebSocket port.');return}
-  if(!cfg.topic){window.tbToast?.('Enter the heartbeat topic.');return}
-  if(location.protocol==='https:'&&cfg.scheme==='ws'){window.tbToast?.('This page is https, so the broker must use WSS (secure).');return}
-  const bad=portProblem(cfg);if(bad){log('NOT CONNECTED: '+bad);window.tbToast?.('Wrong port for a browser, see the console');setStatus('Wrong port',false);return}
-  disconnect(true);
+  try{
+   TBSerial.setMode(m);
+   if(m==='wired'){
+    const p=ports[Number($('hbWPort').value)];
+    if(p)TBSerial.selectSaved($('hbBaud').value,p.getInfo?.());
+    else TBSettings.save({...TBSettings.load(),serialBaud:String($('hbBaud').value)});
+    source=`Wired · ${TBSerial.wiredLabel()}`;
+   }else{
+    const v=$('hbBtDev').value,dev=v!=='last'?btList[Number(v)]:null;
+    if(dev)TBSerial.useBluetoothDevice(dev);
+    source=`Bluetooth · ${btName()||'device'}`;
+   }
+   setStatus('Connecting…',false);log(`Connecting ${m==='wired'?'wired port':'Bluetooth'} …`);
+   link=m;
+   await TBSerial.connect();
+   if(m==='bluetooth'){source=`Bluetooth · ${TBSerial.bluetoothName()||'device'}`;refreshBt()}else refreshPorts();
+   setStatus('Connected',true);
+   log(`Connected: ${source}. Listening${cfg.filter?` for lines containing “${cfg.filter}”`:''}${cfg.hex?' (raw HEX chunks)':''}.`);
+  }catch(e){
+   link=null;setStatus('Connection failed',false);log('NOT CONNECTED: '+e.message);toast(e.message);
+  }
+ }
+ function connectWireless(){
+  if(typeof mqtt==='undefined'){toast('The wireless library did not load. Check the assets/vendor folder.');return}
+  fromForm();
+  if(!cfg.host||!cfg.port){toast('Enter the broker host and WebSocket port.');return}
+  if(!cfg.topic){toast('Enter the heartbeat topic.');return}
+  if(location.protocol==='https:'&&cfg.scheme==='ws'){toast('This page is https, so the broker must use WSS (secure).');return}
+  const bad=portProblem(cfg);if(bad){log('NOT CONNECTED: '+bad);toast('Wrong port for a browser, see the console');setStatus('Wrong port',false);return}
+  disconnectWireless(true);
   let everUp=false,fails=0;
   const cid='TB_HEARTBEAT_'+Math.random().toString(36).slice(2,9);
   const o={clientId:cid,clean:true,connectTimeout:15000,keepalive:30,reconnectPeriod:3000,protocolVersion:4};
   if(cfg.username)o.username=cfg.username;if(cfg.password)o.password=cfg.password;
-  setStatus('Connecting…',false);log(`Connecting to ${urlOf(cfg)} …`);
-  let c;try{c=mqtt.connect(urlOf(cfg),o)}catch(e){setStatus('Connection failed',false);log('ERROR: '+e.message);return}
-  client=c;$('hbConnect').disabled=true;$('hbDisconnect').disabled=false;
+  link='wireless';setStatus('Connecting…',false);log(`Connecting to ${urlOf(cfg)} …`);
+  let c;try{c=mqtt.connect(urlOf(cfg),o)}catch(e){link=null;setStatus('Connection failed',false);log('ERROR: '+e.message);return}
+  client=c;setStatus('Connecting…',false);
   c.on('connect',()=>{
    everUp=true;fails=0;
    c.subscribe(cfg.topic,{qos:0},(err,granted)=>{
@@ -142,16 +249,30 @@
    /* never reached the broker: stop after 3 tries and say why, instead of retrying forever */
    if(!everUp&&++fails>=3){
     log(`NOT CONNECTED: no answer from ${urlOf(cfg)} after 3 tries. Check: host spelled right; the port is the broker's WebSocket port (not 1883/8883); WSS needs a TLS WebSocket port; the path (often /mqtt); username/password; the broker allows WebSocket clients.`);
-    disconnect(true);setStatus('Connection failed',false);return;
+    disconnectWireless(true);setStatus('Connection failed',false);return;
    }
    setStatus('Reconnecting…',false)});
   c.on('offline',()=>{if(client===c)setStatus('Offline',false)});
   c.on('close',()=>{if(client===c&&!connected)return;if(client===c)setStatus('Disconnected',false)});
   c.on('error',e=>{log('ERROR: '+(e&&e.message||e));if(client===c)setStatus('Link error',false)});
  }
- function disconnect(quiet){
+ function disconnectWireless(quiet){
   if(client){const c=client;client=null;try{c.removeAllListeners();c.on('error',()=>{});c.end(true)}catch{}}
+  if(link==='wireless')link=null;
   if(!quiet){setStatus('Not connected',false);log('Disconnected by the user')}
+ }
+ function connect(){
+  if(cfg.mode==='wireless'){
+   if(window.TBSerial?.isOpen()){toast('The wired / Bluetooth link is open. Disconnect it first.');return}
+   connectWireless();
+  }else{
+   if(client){toast('The wireless link is connected. Disconnect it first.');return}
+   connectSerial(cfg.mode);
+  }
+ }
+ async function disconnect(){
+  if(link==='wired'||link==='bluetooth'){const m=link;link=null;try{await TBSerial.close()}catch{}setStatus('Not connected',false);log(`${m==='wired'?'Wired port':'Bluetooth'} disconnected by the user`);return}
+  disconnectWireless(false);
  }
 
  /* ---- table ---- */
@@ -160,7 +281,7 @@
  function render(){
   const body=$('hbRows'),now=Date.now(),limit=cfg.offlineAfter*1000;
   let on=0;
-  if(!devices.size){body.innerHTML='<tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to publish.</td></tr>'}
+  if(!devices.size){body.innerHTML='<tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to send.</td></tr>'}
   else{
    body.textContent='';
    for(const r of [...devices.values()].sort((a,b)=>a.key.localeCompare(b.key))){
@@ -178,7 +299,7 @@
   $('cLast').textContent=lastAt?ago(now-lastAt):'—';
  }
  function csv(){
-  const q=s=>`"${String(s).replace(/"/g,'""')}"`,rows=[['device','status','last_seen','interval_s','count','bytes','data']];
+  const q=s=>`"${String(s).replace(/"/g,'""')}"`,rows=[['source','status','last_seen','interval_s','count','bytes','data']];
   const now=Date.now(),limit=cfg.offlineAfter*1000;
   for(const r of devices.values())rows.push([r.key,(now-r.last)<=limit?'online':'offline',new Date(r.last).toISOString(),avg(r.intervals).toFixed(1),r.count,r.size,r.text]);
   const blob=new Blob([rows.map(x=>x.map(q).join(',')).join('\r\n')],{type:'text/csv'});
@@ -186,22 +307,30 @@
  }
 
  document.addEventListener('DOMContentLoaded',()=>{
-  fillDeviceList();toForm();setStatus('Not connected',false);render();
+  fillDeviceList();toForm();hookSerial();
+  document.querySelectorAll('[data-hbmode]').forEach(b=>b.addEventListener('click',()=>showMode(b.dataset.hbmode)));
+  const fromHash=Object.keys(MODES).find(m=>location.hash==='#'+m);
+  showMode(fromHash||cfg.mode);
+  setStatus('Not connected',false);render();
   $('hbDevice').addEventListener('change',e=>useDevice(e.target.value));
   window.addEventListener('storage',e=>{if(e.key===DKEY)fillDeviceList()});
   $('hbPreset').addEventListener('change',applyPreset);
-  for(const id of [...Object.keys(FIELDS),'hbOffline','hbHex'])$(id).addEventListener('change',fromForm);
+  for(const id of [...Object.keys(FIELDS),'hbOffline','hbHex','hbFilter','hbBaud'])$(id).addEventListener('change',fromForm);
   for(const id of ['hbPort','hbScheme'])$(id).addEventListener('input',fromForm);
+  $('hbWPort').addEventListener('change',sideText);$('hbBtDev').addEventListener('change',sideText);
+  $('hbAddPort').addEventListener('click',addPort);
+  $('hbBtChoose').addEventListener('click',chooseBt);
+  if('serial' in navigator){navigator.serial.addEventListener('connect',refreshPorts);navigator.serial.addEventListener('disconnect',refreshPorts)}
   $('hbConnect').addEventListener('click',connect);
-  $('hbDisconnect').addEventListener('click',()=>disconnect(false));
+  $('hbDisconnect').addEventListener('click',disconnect);
   $('hbCopyOta').addEventListener('click',()=>{
-   try{const w=TBSettings.load();Object.assign(cfg,{preset:'custom',scheme:w.scheme,host:w.host,port:w.port,path:w.path,username:w.username,password:w.password});save(cfg);toForm();window.tbToast?.('Copied from the wireless firmware settings')}
-   catch{window.tbToast?.('Could not read the wireless firmware settings')}
+   try{const w=TBSettings.load();Object.assign(cfg,{preset:'custom',scheme:w.scheme,host:w.host,port:w.port,path:w.path,username:w.username,password:w.password});save(cfg);toForm();toast('Copied from the wireless firmware settings')}
+   catch{toast('Could not read the wireless firmware settings')}
   });
   $('hbReset').addEventListener('click',()=>{devices.clear();total=0;lastAt=0;render()});
   $('hbCsv').addEventListener('click',csv);
   $('clearConsole').addEventListener('click',()=>{$('hbLog').textContent='Console cleared.'});
   setInterval(render,1000);
  });
- window.addEventListener('beforeunload',()=>disconnect(true));
+ window.addEventListener('beforeunload',()=>disconnectWireless(true));
 })();

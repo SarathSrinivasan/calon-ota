@@ -317,6 +317,9 @@
     grantedPorts, authorize, selectSaved,
     // bluetooth
     chooseBluetooth: async () => { if (open) throw Error('Disconnect first.'); await btPick(); return btDevice.name || 'Bluetooth device'; },
+    /* use a device the browser already remembers (navigator.bluetooth.getDevices) */
+    useBluetoothDevice: dev => { if (open) throw Error('Disconnect first.'); btDevice = dev; TBSettings.save({ ...cfg(), btName: dev?.name || 'Bluetooth device' }); },
+    currentBluetoothDevice: () => btDevice,
     bluetoothName: () => btDevice?.name || cfg().btName || '',
     bluetoothService: () => btService,
     bluetoothSpeeds: BT_SPEEDS,
