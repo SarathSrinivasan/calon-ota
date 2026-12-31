@@ -8,7 +8,10 @@
   hivemq:{scheme:'wss',host:'broker.hivemq.com',port:'8884',path:'/mqtt'},
   emqx:{scheme:'wss',host:'broker.emqx.io',port:'8084',path:'/mqtt'}
  };
- const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',filter:''};
+ /* lineFilter: on wired / Bluetooth the master also prints its debug (TX REQ,
+  * AT commands, ...). Only lines containing this text are heartbeats.
+  * The firmware heartbeat packet is "CALON$01,date,time,<station id>,...#". */
+ const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',lineFilter:'CALON$'};
  const MODES={wired:'WIRED',bluetooth:'BLUETOOTH',wireless:'WIRELESS'};
  const $=id=>document.getElementById(id);
  const load=()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaults}}};
@@ -114,7 +117,7 @@
  function toForm(){
   $('hbPreset').value=cfg.preset;
   for(const [id,k] of Object.entries(FIELDS))$(id).value=cfg[k]??'';
-  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.filter||'';
+  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.lineFilter||'';
   const custom=cfg.preset==='custom';
   for(const id of ['hbScheme','hbHost','hbPort','hbPath'])$(id).disabled=!custom;
   refreshUrl();
@@ -122,7 +125,7 @@
  function fromForm(){
   for(const [id,k] of Object.entries(FIELDS))cfg[k]=$(id).value.trim();
   cfg.offlineAfter=Math.max(2,Number($('hbOffline').value)||30);
-  cfg.hex=$('hbHex').checked;cfg.filter=$('hbFilter').value;cfg.baud=$('hbBaud').value;
+  cfg.hex=$('hbHex').checked;cfg.lineFilter=$('hbFilter').value;cfg.baud=$('hbBaud').value;
   save(cfg);refreshUrl();
  }
  function refreshUrl(){
@@ -174,18 +177,21 @@
  }
 
  /* ---- receive (all links) ---- */
+ /* station id from the firmware packet: CALON$01,ddmmyyyy,hhmmss,SS00000000,... */
+ const stationOf=s=>{const m=/CALON\$[^,]*,[^,]*,[^,]*,([A-Za-z0-9_-]{2,20})/.exec(s);return m?m[1]:null};
  function onMessage(topic,payload){
   const b=bytesOf(payload),d=describe(b),now=Date.now();
   total++;lastAt=now;
-  const key=d.id?`${topic} · ${d.id}`:topic;
+  const st=d.binary?null:stationOf(d.text);
+  const key=st||(d.id?`${topic} · ${d.id}`:topic);
   let r=devices.get(key);
   if(!r){r={key,count:0,first:now,last:0,intervals:[],size:0,text:''};devices.set(key,r)}
   if(r.last)r.intervals.push(now-r.last);if(r.intervals.length>20)r.intervals.shift();
   r.last=now;r.count++;r.size=b.length;r.text=d.text;
-  log(`${topic} (${b.length} B) ${cfg.hex?hex(b,200):(d.binary?hex(b,48):d.text)}`);
+  log(cfg.hex?hex(b,400):(d.binary?hex(b,400):d.text));      // only time + data
   render();
  }
- const passes=line=>{const f=(cfg.filter||'').trim();return !f||line.includes(f)};
+ const passes=line=>{const f=(cfg.lineFilter||'').trim();return !f||line.includes(f)};
  function hookSerial(){
   if(!window.TBSerial)return;
   TBSerial.onLine(l=>{if((link==='wired'||link==='bluetooth')&&!cfg.hex&&!l.startsWith('[link error]')&&passes(l))onMessage(source,enc.encode(l));
@@ -205,18 +211,18 @@
     const p=ports[Number($('hbWPort').value)];
     if(p)TBSerial.selectSaved($('hbBaud').value,p.getInfo?.());
     else TBSettings.save({...TBSettings.load(),serialBaud:String($('hbBaud').value)});
-    source=`Wired · ${TBSerial.wiredLabel()}`;
+    source='Wired';
    }else{
     const v=$('hbBtDev').value,dev=v!=='last'?btList[Number(v)]:null;
     if(dev)TBSerial.useBluetoothDevice(dev);
-    source=`Bluetooth · ${btName()||'device'}`;
+    source='Bluetooth';
    }
    setStatus('Connecting…',false);log(`Connecting ${m==='wired'?'wired port':'Bluetooth'} …`);
    link=m;
    await TBSerial.connect();
-   if(m==='bluetooth'){source=`Bluetooth · ${TBSerial.bluetoothName()||'device'}`;refreshBt()}else refreshPorts();
+   if(m==='bluetooth')refreshBt();else refreshPorts();
    setStatus('Connected',true);
-   log(`Connected: ${source}. Listening${cfg.filter?` for lines containing “${cfg.filter}”`:''}${cfg.hex?' (raw HEX chunks)':''}.`);
+   log(`Connected (${m==='wired'?TBSerial.wiredLabel():TBSerial.bluetoothLabel()}). Showing ${cfg.hex?'raw HEX':cfg.lineFilter?`only lines containing “${cfg.lineFilter}”`:'every line'}.`);
   }catch(e){
    link=null;setStatus('Connection failed',false);log('NOT CONNECTED: '+e.message);toast(e.message);
   }
