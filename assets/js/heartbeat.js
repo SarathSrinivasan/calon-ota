@@ -34,8 +34,9 @@
   return '';
  }
  const stamp=()=>new Date().toLocaleTimeString();
- const log=t=>{const el=$('hbLog');if(!el)return;el.textContent+=`\n[${stamp()}] ${t}`;
-  const lines=el.textContent.split('\n');if(lines.length>MAX_LOG)el.textContent=lines.slice(-MAX_LOG).join('\n');el.scrollTop=el.scrollHeight};
+ /* same as every other console: [time] message. The size limit, Stop, Copy,
+  * Record, Save log and Clear come from common.js (shared by all consoles). */
+ const log=t=>{const el=$('hbLog');if(!el)return;el.textContent+=`\n[${stamp()}] ${t}`;el.scrollTop=el.scrollHeight};
  const toast=m=>window.tbToast?.(m);
 
  function setStatus(text,ok){
@@ -179,7 +180,8 @@
  /* ---- receive (all links) ---- */
  /* station id from the firmware packet: CALON$01,ddmmyyyy,hhmmss,SS00000000,... */
  const stationOf=s=>{const m=/CALON\$[^,]*,[^,]*,[^,]*,([A-Za-z0-9_-]{2,20})/.exec(s);return m?m[1]:null};
- function onMessage(topic,payload){
+ /* silent: the line is already in the console (wired / Bluetooth print every line) */
+ function onMessage(topic,payload,silent){
   const b=bytesOf(payload),d=describe(b),now=Date.now();
   total++;lastAt=now;
   const st=d.binary?null:stationOf(d.text);
@@ -188,15 +190,21 @@
   if(!r){r={key,count:0,first:now,last:0,intervals:[],size:0,text:''};devices.set(key,r)}
   if(r.last)r.intervals.push(now-r.last);if(r.intervals.length>20)r.intervals.shift();
   r.last=now;r.count++;r.size=b.length;r.text=d.text;
-  log(cfg.hex?hex(b,400):(d.binary?hex(b,400):d.text));      // only time + data
+  if(!silent)log(cfg.hex?hex(b,400):(d.binary?hex(b,400):d.text));      // only time + data
   render();
  }
  const passes=line=>{const f=(cfg.lineFilter||'').trim();return !f||line.includes(f)};
  function hookSerial(){
   if(!window.TBSerial)return;
-  TBSerial.onLine(l=>{if((link==='wired'||link==='bluetooth')&&!cfg.hex&&!l.startsWith('[link error]')&&passes(l))onMessage(source,enc.encode(l));
-   if((link==='wired'||link==='bluetooth')&&l.startsWith('[link error]'))log(l)});
-  TBSerial.onBytes(b=>{if((link==='wired'||link==='bluetooth')&&cfg.hex)onMessage(source,b)});
+  const mine=()=>link==='wired'||link==='bluetooth';
+  /* Console: EVERY line from the port, as [time] data (same as the other consoles).
+   * Devices table: only the lines that contain the heartbeat text (default CALON$). */
+  TBSerial.onLine(l=>{
+   if(!mine()||cfg.hex)return;
+   log(l);
+   if(!l.startsWith('[link error]')&&passes(l))onMessage(source,enc.encode(l),true);
+  });
+  TBSerial.onBytes(b=>{if(mine()&&cfg.hex){log(hex(b,400));if(passes(new TextDecoder().decode(b)))onMessage(source,b,true)}});
   TBSerial.onState(open=>{if(!open&&(link==='wired'||link==='bluetooth')){log(`${link==='wired'?'Wired port':'Bluetooth'} closed`);link=null;setStatus('Disconnected',false)}});
  }
 
@@ -222,7 +230,7 @@
    await TBSerial.connect();
    if(m==='bluetooth')refreshBt();else refreshPorts();
    setStatus('Connected',true);
-   log(`Connected (${m==='wired'?TBSerial.wiredLabel():TBSerial.bluetoothLabel()}). Showing ${cfg.hex?'raw HEX':cfg.lineFilter?`only lines containing “${cfg.lineFilter}”`:'every line'}.`);
+   log(`Connected (${m==='wired'?TBSerial.wiredLabel():TBSerial.bluetoothLabel()}). Showing every ${cfg.hex?'byte (HEX)':'line'}; heartbeats counted in the table: ${cfg.lineFilter?`lines containing “${cfg.lineFilter}”`:'every line'}.`);
   }catch(e){
    link=null;setStatus('Connection failed',false);log('NOT CONNECTED: '+e.message);toast(e.message);
   }
