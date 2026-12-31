@@ -1,5 +1,5 @@
-/* Connectivity page: "Send message" terminals (Docklight-style) for the wired
- * port (Web Serial, TBSerial) and the wireless link (MQTT, TBMQTT).
+/* Connectivity page: "Send message" terminals (Docklight-style) for the three
+ * links: Wired (USB-serial adapter), Bluetooth and Wireless.
  *  - ASCII or HEX input, selectable line ending
  *  - optional repeat every N ms
  *  - received data shown as text lines or HEX
@@ -42,6 +42,7 @@
     ],
     m: []
   };
+  DEFAULT_QUICK.b = DEFAULT_QUICK.w;
   const loadQuick = () => { try { return { ...DEFAULT_QUICK, ...JSON.parse(localStorage.getItem(QKEY) || '{}') }; } catch { return { ...DEFAULT_QUICK }; } };
   const saveQuick = q => localStorage.setItem(QKEY, JSON.stringify(q));
 
@@ -119,26 +120,35 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (!$('wTermSend') || !window.TBSerial) return;
 
-    // ----- wired -----
-    let wired;
-    wired = terminal('w', {
-      openText: 'Port open', closedText: 'Port closed', sendText: 'Send',
-      isOpen: () => TBSerial.isOpen(),
-      async open() {
-        const sel = $('portSelect');
-        if (sel && sel.value !== '') $('saveWired')?.click();          // use the port shown in the list
-        await TBSerial.connect();
-        write('--', `Port opened · ${TBSerial.savedLabel()}`);
-      },
-      async close() { await TBSerial.close(); write('--', 'Port closed'); },
-      send: data => TBSerial.write(data),
-      onState: f => TBSerial.onState(f),
-      onRx: f => {
-        // text lines normally; raw chunks when "Show received as HEX" is ticked
-        TBSerial.onLine(l => { if (!wired?.hexOn()) f(l); });
-        TBSerial.onBytes(b => { if (wired?.hexOn()) f(b); });
-      }
+    // ----- wired and bluetooth: the same byte link, two modes -----
+    const mine = m => TBSerial.getMode() === m;
+    const byteLinkTerminal = (prefix, m, texts, beforeOpen) => {
+      let t;
+      t = terminal(prefix, {
+        ...texts,
+        isOpen: () => TBSerial.isOpen() && mine(m),
+        async open() {
+          TBSerial.setMode(m);
+          beforeOpen?.();
+          await TBSerial.connect();
+          write('--', `${texts.openedText} · ${TBSerial.savedLabel()}`);
+        },
+        async close() { await TBSerial.close(); write('--', texts.closedText); },
+        send: data => TBSerial.write(data),
+        onState: f => TBSerial.onState(() => f(TBSerial.isOpen() && mine(m))),
+        onRx: f => {
+          // text lines normally; raw chunks when "Received as HEX" is ticked
+          TBSerial.onLine(l => { if (mine(m) && !t?.hexOn()) f(l); });
+          TBSerial.onBytes(b => { if (mine(m) && t?.hexOn()) f(b); });
+        }
+      });
+      return t;
+    };
+    byteLinkTerminal('w', 'wired', { openText: 'Port open', closedText: 'Port closed', openedText: 'Port opened', sendText: 'Send' }, () => {
+      const sel = $('portSelect');
+      if (sel && sel.value !== '') $('saveWired')?.click();          // use the port shown in the list
     });
+    if ($('bTermSend')) byteLinkTerminal('b', 'bluetooth', { openText: 'Bluetooth connected', closedText: 'Bluetooth disconnected', openedText: 'Bluetooth connected', sendText: 'Send' });
 
     // ----- wireless -----
     const topic = () => { const t = TBSettings.load().rxTopic || '—'; $('mTermTopic').textContent = t; };
@@ -146,7 +156,7 @@
     terminal('m', {
       openText: 'Broker connected', closedText: 'Broker not connected', sendText: 'Publish',
       isOpen: () => !!window.TBMQTT?.isConnected(),
-      async open() { if (!window.TBMQTT) throw Error('MQTT library not loaded.'); await TBMQTT.connect(); },
+      async open() { if (!window.TBMQTT) throw Error('The wireless library is not loaded.'); await TBMQTT.connect(); },
       close: () => window.TBMQTT?.disconnect(),
       async send(data) {
         // plain text goes out as a string; anything with non-printable bytes as binary

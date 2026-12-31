@@ -5,13 +5,13 @@
  const $=id=>document.getElementById(id);
  const url=()=>{const c=CFG();let path=c.path||'/mqtt';if(!path.startsWith('/'))path='/'+path;return `${c.scheme}://${c.host}:${c.port}${path}`};
  const emit=msg=>{window.TBLog?.write(msg);document.dispatchEvent(new CustomEvent('tb:mqtt-log',{detail:msg}))};
- function setStatus(text,ok=false){connected=ok;for(const id of ['mqttConnection','mqttHeaderStatus']){const e=$(id);if(e){e.textContent=text;e.className='status '+(ok?'good':'muted')}};const d=$('mqttDot');if(d)d.className='dot '+(ok?'good':'');document.dispatchEvent(new CustomEvent('tb:mqtt-state',{detail:{connected,text}}))}
+ function setStatus(text,ok=false){connected=ok;for(const id of ['mqttConnection','mqttHeaderStatus']){const e=$(id);if(e){e.textContent=id==='mqttHeaderStatus'?`Wireless · ${text.toLowerCase()}`:text;e.className='status '+(ok?'good':'muted')}};const d=$('mqttDot');if(d)d.className='dot '+(ok?'good':'');document.dispatchEvent(new CustomEvent('tb:mqtt-state',{detail:{connected,text}}))}
  async function connect(){
-  if(typeof mqtt==='undefined')throw Error('MQTT.js library did not load. Check internet/CDN access.');
+  if(typeof mqtt==='undefined')throw Error('The wireless library did not load. Check that the assets/vendor folder is present.');
   if(connected&&client?.connected&&subscribed)return;
   if(connecting)return connecting;
   const c=CFG();if(!c.host||!c.port||!c.path)throw Error('Broker host, WebSocket port and path are required.');
-  TBSettings.claimLink('mqtt');
+  TBSettings.claimLink('wireless');
   connecting=(async()=>{
    if(client){try{client.end(true)}catch{}client=null}
    queue=[];subscribed=false;setStatus('Connecting…');
@@ -27,8 +27,8 @@
    await new Promise((resolve,reject)=>thisClient.subscribe(c.statusTopic,{qos:Number(c.qos)||1},(err,granted)=>{
     if(err)return reject(err);
     if(!granted||!granted.length)return reject(Error('Broker did not grant status-topic subscription.'));
-    subscribed=true;setStatus('Connected · status subscribed',true);
-    emit(`MQTT connected ${url()} | client ${cid} | subscribed ${c.statusTopic}`);
+    subscribed=true;setStatus('Connected',true);
+    emit(`Wireless link connected ${url()} | client ${cid} | listening on ${c.statusTopic}`);
     resolve();
    }));
    thisClient.on('message',(topic,payload)=>{
@@ -37,15 +37,15 @@
     document.dispatchEvent(new CustomEvent('tb:mqtt-message',{detail:{topic,value:val,time:Date.now()}}));
     emit(`[DEVICE ${topic}] ${val}`);
    });
-   thisClient.on('error',e=>{emit(`MQTT error: ${e.message}`);setStatus('MQTT error')});
-   thisClient.on('close',()=>{subscribed=false;TBSettings.releaseLink('mqtt');setStatus('Disconnected');emit('MQTT socket closed')});
+   thisClient.on('error',e=>{emit(`Wireless link error: ${e.message}`);setStatus('Link error')});
+   thisClient.on('close',()=>{subscribed=false;TBSettings.releaseLink('wireless');setStatus('Disconnected');emit('Wireless link closed')});
    thisClient.on('offline',()=>{subscribed=false;setStatus('Offline')});
   })();
-  try{return await connecting}catch(e){TBSettings.releaseLink('mqtt');throw e}finally{connecting=null}
+  try{return await connecting}catch(e){TBSettings.releaseLink('wireless');throw e}finally{connecting=null}
  }
- function disconnect(){if(client){const c=client;client=null;connected=false;subscribed=false;c.end(true)}TBSettings.releaseLink('mqtt');setStatus('Not connected');emit('MQTT disconnected by user')}
+ function disconnect(){if(client){const c=client;client=null;connected=false;subscribed=false;c.end(true)}TBSettings.releaseLink('wireless');setStatus('Not connected');emit('Wireless link disconnected by the user')}
  async function publish(payload){
-  if(!connected||!client?.connected||!subscribed)throw Error('Connect MQTT and subscribe to device status first.');
+  if(!connected||!client?.connected||!subscribed)throw Error('Connect the wireless link first.');
   const c=CFG();
   await new Promise((resolve,reject)=>client.publish(c.rxTopic,payload,{qos:Number(c.qos)||1,retain:false},e=>e?reject(e):resolve()));
  }
@@ -55,13 +55,13 @@
   while(Date.now()<end){
    const i=queue.findIndex(x=>predicate(x.value));
    if(i>=0){const [m]=queue.splice(i,1);return m.value}
-   if(!connected)throw Error('MQTT disconnected while waiting for device response.');
+   if(!connected)throw Error('The wireless link was lost while waiting for the device.');
    await new Promise(r=>setTimeout(r,40));
   }
   throw Error('Device acknowledgement timeout.');
  }
  window.TBMQTT={connect,disconnect,publish,waitFor,drain,isConnected:()=>connected&&subscribed,url};
- window.addEventListener('beforeunload',()=>{try{client?.end(true)}catch{}TBSettings.releaseLink('mqtt')});
+ window.addEventListener('beforeunload',()=>{try{client?.end(true)}catch{}TBSettings.releaseLink('wireless')});
  document.addEventListener('DOMContentLoaded',()=>{
   $('mqttConnect')?.addEventListener('click',()=>connect().catch(e=>{emit('CONNECT ERROR: '+e.message);setStatus('Connection failed');window.tbToast?.(e.message)}));
   $('mqttDisconnect')?.addEventListener('click',disconnect);

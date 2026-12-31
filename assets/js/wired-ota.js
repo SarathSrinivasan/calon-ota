@@ -100,6 +100,12 @@
     }
     if ((m = /^SLAVE (\d+) HINT bootloader_answers_at_address=(\d+)/.exec(l))) return `⚠ ${S(m[1])}: after the restart its bootloader answers at address ${m[2]} (DIP ${dipOf(m[2])}). This slave has an old or wrong slave bootloader. Flash SLAVE_MASTER on it with ST-Link.`;
     if ((m = /^SLAVE (\d+) HINT no_bootloader/.exec(l))) return `⚠ ${S(m[1])}: after the restart no bootloader answered. Check that SLAVE_MASTER (slave bootloader) is flashed on it.`;
+    if (l.startsWith('SLAVE_RESET_START')) return 'Restarting every slave by software. Each one reads its DIP switch again when it starts.';
+    if ((m = /^SLAVE (\d+) RESET_SENT mode=(\w+)/.exec(l))) return `${S(m[1])}: restarting (it was in its ${m[2] === 'APP' ? 'application' : 'bootloader'}).`;
+    if ((m = /^SLAVE (\d+) RESET_REFUSED/.exec(l))) return `⚠ ${S(m[1])}: its bootloader is too old for the restart command. Update SLAVE_MASTER on it once.`;
+    if ((m = /^SLAVE (\d+) RESET_NO_ANSWER/.exec(l))) return `⚠ ${S(m[1])}: no answer to the restart command (older application). Update it once, or power-cycle it.`;
+    if ((m = /^SLAVE_RESET_WAIT ms=(\d+)/.exec(l))) return `Waiting ${(m[1] / 1000).toFixed(1)} s for the slaves to start again…`;
+    if (l.startsWith('SLAVE_RESET_DONE')) { const f = kv(l); return `Slaves restarted: ${maskList(f.reset)}. Found before: ${maskList(f.found)}${parseInt(f.refused || '0', 16) || parseInt(f.silent || '0', 16) ? ` · not restarted: ${maskList(((parseInt(f.refused || '0', 16) | parseInt(f.silent || '0', 16)) >>> 0).toString(16))}` : ''}.`; }
     return null;
   }
   function show(l) {
@@ -117,6 +123,24 @@
       const off = TBSerial.onLine(l => { const r = test(l); if (r) { clearTimeout(t); off(); resolve(l); } });
       const t = setTimeout(() => { off(); resolve(null); }, ms);
     });
+  }
+
+  // ---------- link type: Wired or Bluetooth (same flashing code for both) ----------
+  let mode = TBSerial.getMode();
+  const isBt = () => mode === 'bluetooth';
+  const linkName = () => (isBt() ? 'Bluetooth' : 'Wired');
+  function showBtState() {
+    if ($('otaBtName')) $('otaBtName').value = TBSerial.bluetoothName();
+    if ($('otaBtSpeed')) $('otaBtSpeed').value = TBSettings.load().btSpeed || 'standard';
+  }
+  function applyMode(m) {
+    try { TBSerial.setMode(m); mode = TBSerial.getMode(); } catch (e) { tbToast(e.message); mode = TBSerial.getMode(); }
+    document.querySelectorAll('[data-ota-mode]').forEach(b => b.classList.toggle('active', b.dataset.otaMode === mode));
+    if ($('wiredRow')) $('wiredRow').hidden = isBt();
+    if ($('btRow')) $('btRow').hidden = !isBt();
+    if ($('connHint')) $('connHint').textContent = isBt() ? 'Bluetooth module on the master. The browser asks for the device when you connect.' : 'Wired port and baud rate. Saved for every page.';
+    if ($('footLinkType')) $('footLinkType').textContent = isBt() ? 'BLUETOOTH' : 'WIRED';
+    showBtState(); showSaved(); refreshButtons();
   }
 
   // ---------- UI state ----------
@@ -137,7 +161,7 @@
   }
   function showSaved() {
     const t = TBSerial.savedLabel();
-    $('otaPort').title = `Saved: ${t}`;
+    if ($('otaPort')) $('otaPort').title = `Saved: ${t}`;
     if ($('footWired')) $('footWired').textContent = t;
   }
   function savePort() {
@@ -149,14 +173,15 @@
 
   function refreshButtons() {
     const open = TBSerial.isOpen();
-    ['otaPort', 'otaBaud', 'otaAddPort', 'otaSave'].forEach(id => { $(id).disabled = open || busy; });
+    ['otaPort', 'otaBaud', 'otaAddPort', 'otaSave', 'otaBtChoose', 'otaBtSpeed'].forEach(id => { if ($(id)) $(id).disabled = open || busy; });
+    document.querySelectorAll('[data-ota-mode]').forEach(b => { b.disabled = open || busy; });
     $('linkConnect').disabled = open || busy;
     $('linkDisconnect').disabled = !open || busy;
     $('readDevice').disabled = !open || busy;
     $('runApp').disabled = !open || busy;
     $('flashBtn').disabled = !open || busy || !image || (image.target === 'slave' && selected.size === 0);
     $('flashBtn').textContent = image ? `Flash ${image.target}` : 'Flash';
-    $('flashHint').textContent = !open ? 'Connect the wired port.' : !image ? 'Choose a firmware file.' :
+    $('flashHint').textContent = !open ? (isBt() ? 'Connect Bluetooth first.' : 'Connect the wired port.') : !image ? 'Choose a firmware file.' :
       image.target === 'slave' ? (selected.size ? `Slaves ${[...selected].sort((a, b) => a - b).join(', ')} will be updated.` : 'Read device, then tick the slaves to update.') :
       'The master application will be updated.';
   }
@@ -235,18 +260,56 @@
     } finally { offB(); }
     const baud = TBSettings.load().serialBaud || 115200;
     let why;
-    if (rxBytes === 0) {
+    if (rxBytes === 0 && isBt()) {
+      why = 'Connected to the Bluetooth module, but nothing came back from the board. Check: (1) the module is wired to the master PORT B (PA2/PA3) with TX/RX crossed and GND common; ' +
+        '(2) the module runs at 115200 baud (many modules ship at 9600: set it once with the AT command for the baud rate); (3) the master bootloader is flashed at 0x08000000. ' +
+        'If a flash starts and then stops with a timeout, choose a slower transfer speed.';
+    } else if (rxBytes === 0) {
       why = 'Nothing at all came back from the board. Check: (1) board powered; (2) adapter TX → board RX and adapter RX ← board TX ' +
-        '(swap them if unsure), GND connected; (3) the adapter is on USART1 (PA9/PA10) or USART2 (PA2/PA3); ' +
-        '(4) the MASTER BOOTLOADER is flashed at 0x08000000 — flash FLASH_PACKAGE\\1_MASTER.bat (a .bin written with the wrong address erases the bootloader).';
+        '(swap them if unsure), GND connected; (3) the adapter is on PC port A (PA9/PA10) or port B (PA2/PA3) of the master; ' +
+        '(4) the MASTER BOOTLOADER is flashed at 0x08000000 (flash the bootloader and the application with ST-Link; a .bin written to the wrong address erases the bootloader).';
     } else if (acked) {
-      why = 'The application accepted the request and restarted, but the bootloader never answered. The master bootloader is missing or overwritten: run FLASH_PACKAGE\\1_MASTER.bat (full erase + bootloader + application).';
+      why = 'The application accepted the request and restarted, but the bootloader never answered. The master bootloader is missing or overwritten: flash the master bootloader and the application again with ST-Link (full chip erase).';
     } else if (!/[A-Z]{3,}/.test(sample)) {
       why = `${rxBytes} bytes arrived but no readable text: wrong baud rate (set ${baud}, the board uses 115200) or electrical noise. Received: "${sample.slice(0, 60)}"`;
     } else {
-      why = `The board answers, but with other firmware that does not know BOOT_MODE_ACTIVATE (it is not the CALON master application with bootloader support). Received: "${sample.slice(0, 80)}". Run FLASH_PACKAGE\\1_MASTER.bat.`;
+      why = `The board answers, but with other firmware that does not know BOOT_MODE_ACTIVATE (it is not the CALON master application with bootloader support). Received: "${sample.slice(0, 80)}". Flash the master bootloader and application with ST-Link.`;
     }
     throw Error(`No bootloader answer. ${why}`);
+  }
+
+  /* Fresh start of the master. If the application runs, enterBootloader()
+   * below restarts it (software). If the master already sits in its
+   * bootloader there is no restart command, so start the application first
+   * and restart it again: both cases end with a clean master bootloader. */
+  async function restartMaster() {
+    state('Restarting the master (software)…', 1);
+    TBSerial.clear();
+    const lineP = waitLine(l => l.startsWith('VER app='), 800);
+    await TBSerial.write('VER?');
+    if (await lineP) {
+      log('Master is in its bootloader: starting its application, then restarting it again…');
+      TBSerial.clear();
+      await TBSerial.write('GOAP');
+      const tok = await TBSerial.waitToken(['STARTING_APPLICATION', 'NO_VALID_APPLICATION'], 3000);
+      if (tok === 'STARTING_APPLICATION') await TBSerial.wait(1500);   // let the application initialise
+    }
+  }
+
+  /* Restart every slave (master command SRST, bootloader >= 2.2.0.0). */
+  async function restartSlaves(bootHex) {
+    const boot = /^[0-9A-F]{8}$/.test(bootHex || '') ? parseInt(bootHex, 16) : 0;
+    if (boot < 0x02020000) {
+      log('Slave restart skipped: the master bootloader is older than 2.2.0.0 (no SRST command). Flash the new Master_boot, then press Read device again.');
+      return;
+    }
+    state('Restarting all slaves (software)…', 5);
+    TBSerial.clear();
+    await TBSerial.write(concat(enc('SRST'), new Uint8Array([0])));
+    const done = await waitLine(l => l.startsWith('SLAVE_RESET_DONE'), 30000);
+    if (!done) throw Error('The master did not finish restarting the slaves (no SLAVE_RESET_DONE). Check the RS485 wiring and the master bootloader version.');
+    const f = kv(done), bits = h => parseInt(h || '0', 16) >>> 0;
+    if (bits(f.silent) || bits(f.refused)) log('Some slaves have older firmware and were not restarted. Update them (or power-cycle) once; the new firmware restarts on command.');
   }
 
   async function readVersion() {
@@ -422,7 +485,7 @@
   let job = {};
   function historyRecord(result, evidence, t0) {
     window.TBHistory?.record({
-      method: 'Wired', link: TBSerial.savedLabel(), deviceId: TBSettings.load().deviceId,
+      method: linkName(), link: TBSerial.savedLabel(), deviceId: TBSettings.load().deviceId,
       target: job.target || (image ? (image.target === 'master' ? 'Master' : 'Slave') : '—'),
       slaves: job.slaves || '', fromVersion: job.from || '', toVersion: image?.version ? ver(image.version) : 'unknown',
       perSlave: job.perSlave || '', fileName: image?.name, bytes: image?.bytes.length,
@@ -459,12 +522,29 @@
     $('otaAddPort').addEventListener('click', run('Add port', async () => { await TBSerial.authorize($('otaBaud').value); await refreshPorts(); log(`Port added: ${TBSerial.savedLabel()}`); }));
     $('otaSave').addEventListener('click', run('Save', async () => { savePort(); tbToast('Wired connection saved'); }));
     $('linkConnect').addEventListener('click', run('Connect', async () => {
-      if (ports.length && $('otaPort').value !== '') savePort();   // connect uses what is shown
-      await TBSerial.connect(); log(`Connected: ${TBSerial.savedLabel()}`);
+      TBSerial.setMode(mode);
+      if (!isBt() && ports.length && $('otaPort').value !== '') savePort();   // connect uses what is shown
+      await TBSerial.connect();
+      showBtState(); showSaved();
+      log(`Connected: ${TBSerial.savedLabel()}${isBt() && TBSerial.bluetoothService() ? ' · ' + TBSerial.bluetoothService() : ''}`);
     }));
     $('linkDisconnect').addEventListener('click', run('Disconnect', async () => { await TBSerial.close(); log('Disconnected.'); }));
+    // Wired / Bluetooth tabs and the Bluetooth device controls
+    document.querySelectorAll('[data-ota-mode]').forEach(b => b.addEventListener('click', () => { if (!TBSerial.isOpen() && !busy) applyMode(b.dataset.otaMode); }));
+    $('otaBtChoose')?.addEventListener('click', run('Choose device', async () => { TBSerial.setMode('bluetooth'); const n = await TBSerial.chooseBluetooth(); showBtState(); showSaved(); log(`Bluetooth device: ${n}`); }));
+    $('otaBtSpeed')?.addEventListener('change', () => { TBSettings.save({ ...TBSettings.load(), btSpeed: $('otaBtSpeed').value }); tbToast('Transfer speed saved'); });
+    const wantMode = new URLSearchParams(location.search).get('mode');
+    applyMode(wantMode === 'bluetooth' || wantMode === 'wired' ? wantMode : TBSerial.getMode());
     $('binFile').addEventListener('change', loadFile);
-    $('readDevice').addEventListener('click', run('Read', async () => { await enterBootloader(); await readVersion(); await scanSlaves(); state('Device read · bootloader waiting for a command'); }));
+    $('readDevice').addEventListener('click', run('Read', async () => {
+      const fresh = $('resetFirst').checked;
+      if (fresh) await restartMaster();            // 1. master: software restart
+      await enterBootloader();
+      const v = await readVersion();
+      if (fresh) await restartSlaves(v.raw.boot);  // 2. all slaves: software restart, DIP read afresh
+      await scanSlaves();                          // 3. read the exact devices
+      state('Device read · bootloader waiting for a command');
+    }));
     $('runApp').addEventListener('click', run('Run', async () => {
       TBSerial.clear(); await TBSerial.write('GOAP');
       const l = await waitLine(x => x.startsWith('STARTING_APPLICATION') || x.startsWith('NO_VALID_APPLICATION'), 3000);

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heartbeat | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+.hb-table{width:100%;border-collapse:collapse;font-size:13px}
+.hb-table th,.hb-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line,rgba(128,128,128,.25));vertical-align:top}
+.hb-table td.data{font-family:Consolas,monospace;font-size:12px;word-break:break-all;max-width:260px}
+.hb-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#888;margin-right:6px}
+.hb-dot.on{background:#2ecc71;box-shadow:0 0 6px #2ecc71}
+.hb-dot.off{background:#e74c3c}
+.hb-empty{padding:18px;text-align:center;opacity:.7}
+.hb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.hb-stats div{border:1px solid var(--line,rgba(128,128,128,.25));border-radius:10px;padding:10px 12px}
+.hb-stats small{display:block;opacity:.75}
+.hb-stats strong{display:block;font-size:18px;margin-top:2px}
+.hb-warn{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(231,76,60,.12);color:#c0392b;font-size:12px}
+.hb-warn[hidden]{display:none}
+@media (max-width:900px){.hb-stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+<script src="assets/js/settings.js"></script>
+<script src="assets/vendor/wireless.min.js"></script>
+<script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/heartbeat.js"></script>
+<script defer src="assets/js/icons.js"></script>
+</head>
+<body data-page="connectivity"><div class="layout">
+<aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Master &amp; slave firmware</small></div></a>
+<div><div class="nav-title">Workspace</div><nav class="nav">
+<a href="dashboard.html" data-active-page="dashboard"><span>&#9707;</span>Dashboard</a>
+<a href="connectivity.html" data-active-page="connectivity-page"><span>&#9881;</span>Connectivity</a>
+<a href="ota.html" data-active-page="ota"><span>&#8679;</span>Firmware update</a>
+<a href="devices.html" data-active-page="devices"><span>&#9635;</span>Devices &amp; profiles</a>
+<a href="console.html" data-active-page="console"><span>&#9658;</span>Live console</a>
+<a href="heartbeat.html" data-active-page="connectivity"><span>&#9829;</span>Heartbeat</a>
+<a href="history.html" data-active-page="history"><span>&#9719;</span>Transfer history</a></nav></div>
+<div class="sidebar-foot">HEARTBEAT BROKER<br><b id="sideBroker">not configured</b></div></aside>
+<main class="main">
+<header class="topbar"><div><div class="eyebrow">Live monitoring</div><h1>Heartbeat</h1></div>
+<div class="top-actions"><span class="pill"><i class="dot" id="hbDot"></i><span id="hbHeaderStatus">Not connected</span></span><button class="iconbtn" data-theme-toggle>&#9790; Dark</button></div></header>
+
+<div class="transport-layout"><section class="transport-controls">
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="wireless"></i>1 &middot; Connect</h2><p>Pick a saved device, a public broker or your own broker.</p></div><span class="tag">MQTT</span></div>
+<div class="field"><label for="hbDevice">Saved device</label><select id="hbDevice"><option value="">&mdash; none, enter the broker below &mdash;</option></select><span class="hint">From Devices &amp; profiles. Fills the broker, login and topic.</span></div>
+<div class="grid2">
+ <div class="field"><label for="hbPreset">Broker</label><select id="hbPreset">
+  <option value="hivemq">Public &middot; HiveMQ</option>
+  <option value="emqx">Public &middot; EMQX</option>
+  <option value="custom">My own broker</option></select></div>
+ <div class="field"><label for="hbTopic">Heartbeat topic</label><input id="hbTopic" placeholder="telemetry/bms/raw" autocomplete="off" spellcheck="false"></div>
+</div>
+<div class="grid3">
+ <div class="field"><label for="hbScheme">Transport</label><select id="hbScheme"><option value="wss">WSS &middot; secure</option><option value="ws">WS</option></select></div>
+ <div class="field"><label for="hbHost">Broker host</label><input id="hbHost" autocomplete="off"></div>
+ <div class="field"><label for="hbPort">WebSocket port</label><input id="hbPort" type="number" min="1" max="65535"></div>
+</div>
+<div class="grid3">
+ <div class="field"><label for="hbPath">Path</label><input id="hbPath" placeholder="/mqtt"></div>
+ <div class="field"><label for="hbUser">Username</label><input id="hbUser" autocomplete="off"></div>
+ <div class="field"><label for="hbPass">Password</label><input id="hbPass" type="password" autocomplete="new-password"></div>
+</div>
+<div class="grid2">
+ <div class="field"><label>Broker URL</label><code id="hbUrl">&mdash;</code><span id="hbPortWarn" class="hb-warn" hidden></span></div>
+ <div class="field"><label for="hbOffline">Offline after (s)</label><input id="hbOffline" type="number" min="2" max="3600" value="30"></div>
+</div>
+<div class="actions"><button id="hbConnect" type="button">Connect</button><button id="hbDisconnect" class="ghost" type="button" disabled>Disconnect</button><button id="hbCopyOta" class="ghost" type="button" title="Copy host, port, path and login from the wireless firmware settings">Copy firmware settings</button><span class="status-inline">Status: <strong id="hbStatus" class="status muted">Not connected</strong></span></div>
+</div>
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="master"></i>2 &middot; Devices</h2><p>One row per topic, updated every second.</p></div><span class="quick-tools"><button id="hbCsv" class="ghost sm" type="button">CSV</button><button id="hbReset" class="ghost sm" type="button">Clear</button></span></div>
+<div class="hb-stats">
+ <div><small>Broker</small><strong id="cBroker">Not connected</strong></div>
+ <div><small>Online</small><strong id="cOnline">0 / 0</strong></div>
+ <div><small>Messages</small><strong id="cCount">0</strong></div>
+ <div><small>Last heartbeat</small><strong id="cLast">&mdash;</strong></div>
+</div>
+<div style="overflow:auto"><table class="hb-table"><thead><tr><th>Status</th><th>Device / topic</th><th>Last seen</th><th>Interval</th><th>Count</th><th>Size</th><th>Latest data</th></tr></thead>
+<tbody id="hbRows"><tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to publish.</td></tr></tbody></table></div>
+</div>
+
+</section>
+<aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2><i class="ic" data-ic="terminal"></i>Live messages</h2><p>Every heartbeat as it arrives.</p></div><span><label class="checkrow"><input type="checkbox" id="hbHex"> HEX</label> <button id="clearConsole" class="ghost" type="button">Clear</button></span></div>
+<pre id="hbLog" class="live-console">Ready.</pre></div></aside></div>
+
+<div class="footer">TESTING BOOTLOADER &middot; heartbeat monitor &middot; read only, nothing is sent to the device</div>
+</main></div><div class="toast" id="toast"></div></body></html>

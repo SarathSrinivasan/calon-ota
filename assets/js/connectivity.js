@@ -1,4 +1,4 @@
-/* Connectivity page: Wired (port + baud) and Wireless (MQTT). */
+/* Connectivity page: Wired (port + baud) and Wireless. */
 (() => {
   const $ = id => document.getElementById(id);
   const MODE_KEY = 'testingBootloader.linkMode';
@@ -14,8 +14,10 @@
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     $('wiredCfg').hidden = mode !== 'wired';
     $('wirelessCfg').hidden = mode !== 'wireless';
+    if ($('bluetoothCfg')) $('bluetoothCfg').hidden = mode !== 'bluetooth';
     if ($('wiredTerm')) $('wiredTerm').hidden = mode !== 'wired';
     if ($('wirelessTerm')) $('wirelessTerm').hidden = mode !== 'wireless';
+    if ($('bluetoothTerm')) $('bluetoothTerm').hidden = mode !== 'bluetooth';
   }
 
   // ---------------- wired ----------------
@@ -47,6 +49,7 @@
     showSaved(); tbToast('Wired connection saved'); log(`Wired: ${TBSerial.savedLabel()}`);
   }
   async function testWired() {
+    TBSerial.setMode('wired');
     await saveWired();
     if (TBSerial.isOpen()) { log('Port is already open (Send message). Received data appears below as RX.'); return; }
     log('Opening the port for 3 s, listening…');
@@ -54,6 +57,30 @@
     await TBSerial.wait(3000);   // received lines are printed by the terminal as RX
     await TBSerial.close();
     log('Port opened and closed again. If nothing was printed, the board may simply be quiet; the Firmware OTA page wakes it up.');
+  }
+
+  // ---------------- bluetooth ----------------
+  function showBt() {
+    const name = TBSerial.bluetoothName();
+    if ($('btName')) $('btName').value = name;
+    if ($('btSaved')) { $('btSaved').textContent = name ? `Bluetooth · ${name}` : 'No device chosen'; $('btSaved').className = 'status ' + (name ? 'good' : 'muted'); }
+    if ($('footBt')) $('footBt').textContent = name || 'No device chosen';
+    if ($('btSpeed')) $('btSpeed').value = TBSettings.load().btSpeed || 'standard';
+  }
+  async function chooseBt() {
+    TBSerial.setMode('bluetooth');
+    const name = await TBSerial.chooseBluetooth();
+    showBt(); tbToast('Bluetooth device chosen'); log(`Bluetooth: ${name}`);
+  }
+  async function testBt() {
+    TBSerial.setMode('bluetooth');
+    log('Connecting to the Bluetooth module for 3 s, listening…');
+    await TBSerial.connect();
+    showBt();
+    await TBSerial.wait(3000);   // received lines are printed by the terminal as RX
+    const svc = TBSerial.bluetoothService();
+    await TBSerial.close();
+    log(`Bluetooth connected (${svc || 'serial service'}) and closed again. If nothing was printed, the board may simply be quiet; the Firmware page wakes it up.`);
   }
 
   // ---------------- wireless ----------------
@@ -75,14 +102,19 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => showMode(b.dataset.mode)));
-    showMode(location.hash === '#wireless' ? 'wireless' : (localStorage.getItem(MODE_KEY) || 'wired'));
+    const fromHash = ['wired', 'wireless', 'bluetooth'].find(m => location.hash === '#' + m);
+    showMode(fromHash || (localStorage.getItem(MODE_KEY) || 'wired'));
+    $('btChoose')?.addEventListener('click', safe(chooseBt));
+    $('btTest')?.addEventListener('click', safe(testBt));
+    $('btSpeed')?.addEventListener('change', () => { TBSettings.save({ ...TBSettings.load(), btSpeed: $('btSpeed').value }); tbToast('Transfer speed saved'); });
+    showBt();
     $('addPort').addEventListener('click', safe(async () => { await TBSerial.authorize($('baudSelect').value); await refreshPorts(); log('Port added.'); }));
     $('saveWired').addEventListener('click', safe(saveWired));
     $('testWired').addEventListener('click', safe(testWired));
     $('saveWireless').addEventListener('click', safe(saveWireless));
     $('cfg_deviceId').addEventListener('change', () => { const id = $('cfg_deviceId').value.trim(); $('cfg_rxTopic').value = `ota/stm32g0b1/${id}/rx`; $('cfg_statusTopic').value = `ota/stm32g0b1/${id}/status`; });
     $('clearConsole').addEventListener('click', () => { $('console').textContent = 'Console cleared.'; });
-    document.addEventListener('tb:mqtt-log', e => { if (!String(e.detail).startsWith('[DEVICE ')) log(`mqtt: ${e.detail}`); });   // device messages: printed as RX by terminal.js
+    document.addEventListener('tb:mqtt-log', e => { if (!String(e.detail).startsWith('[DEVICE ')) log(`wireless: ${e.detail}`); });   // device messages: printed as RX by terminal.js
     if ('serial' in navigator) { navigator.serial.addEventListener('connect', refreshPorts); navigator.serial.addEventListener('disconnect', refreshPorts); }
     else log('This browser has no Web Serial: wired needs Chrome or Edge on localhost/HTTPS.');
     refreshPorts(); loadWireless();

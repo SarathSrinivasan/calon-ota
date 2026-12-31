@@ -1,10 +1,78 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operations dashboard | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f"><link rel="stylesheet" href="assets/css/app.css"><script src="assets/js/settings.js"></script><script src="assets/vendor/mqtt.min.js"></script><script defer src="assets/js/common.js"></script><script defer src="assets/js/mqtt.js"></script><script defer src="assets/js/dashboard.js"></script></head>
-<body data-page="dashboard"><div class="layout"><aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Universal OTA engineering suite</small></div></a><div><div class="nav-title">Workspace</div><nav class="nav"><a href="dashboard.html" data-active-page="dashboard"><span>◫</span>Dashboard</a><a href="connectivity.html" data-active-page="connectivity"><span>⚙</span>Connectivity</a><a href="ota.html" data-active-page="ota"><span>⇧</span>Firmware OTA</a><a href="devices.html" data-active-page="devices"><span>▣</span>Devices & profiles</a><a href="history.html" data-active-page="history"><span>◷</span>Transfer history</a></nav></div><div class="sidebar-foot">ACTIVE PROFILE<br><b id="profileDevice" style="color:var(--text)">STM32G0B0_OTA_001</b><br><span id="profileBroker">broker.hivemq.com:8884</span><br><br>Target memory map: device-defined</div></aside>
-<main class="main"><header class="topbar"><div><div class="eyebrow">Firmware engineering suite</div><h1>Operations dashboard</h1></div><div class="top-actions"><span class="pill"><i class="dot" id="mqttDot"></i><span id="mqttHeaderStatus">MQTT disconnected</span></span><button class="iconbtn" data-theme-toggle>☾ Dark</button></div></header>
-<div class="hero"><div><div class="eyebrow">MULTI-MCU · MQTT / USART</div><h2>Firmware update operations, in one workspace.</h2><p>Configure broker connectivity, identify target devices, validate application binaries and monitor OTA acknowledgements through MQTT or USART.</p></div><div class="hero-tag">Universal MCU profiles</div></div>
-<div class="cards"><div class="metric"><small>Broker profile</small><strong id="brokerCard">HiveMQ WSS</strong><small>WebSocket transport</small></div><div class="metric"><small>Target device</small><strong id="deviceCard">STM32G0B0</strong><small id="deviceSub">STM32G0B0_OTA_001</small></div><div class="metric"><small>Application capacity</small><strong>Device-defined</strong><small>Target bootloader validates layout</small></div><div class="metric"><small>MQTT status</small><strong id="mqttCard">Offline</strong><small>Browser-to-broker link</small></div></div>
-<div class="panel"><div class="panel-head"><div><h2>Connection control</h2><p>Connect to the broker here. OTA page reconnects automatically using the saved profile.</p></div><span class="tag">MQTT OVER WEBSOCKET</span></div><div class="grid2"><div><div class="field"><label>Broker URL preview</label><code id="mqttUrlPreview">wss://broker.hivemq.com:8884/mqtt</code></div><div class="actions"><button id="mqttConnect">Connect MQTT</button><button id="mqttDisconnect" class="secondary">Disconnect</button></div></div><div><div class="field"><label>Device topics</label><code id="topicPreview">ota/stm32g0b0/STM32G0B0_OTA_001/rx</code><code>ota/stm32g0b0/STM32G0B0_OTA_001/status</code></div><a href="connectivity.html"><button class="secondary">Configure connectivity</button></a></div></div><div class="notice">MQTT OTA uses MQTT over WebSocket in the browser. Raw TCP port 1883 is not a browser WebSocket endpoint. Ensure the EC200U firmware is subscribed to the exact same RX topic and publishes status to the exact status topic.</div></div>
-<div class="panel"><div class="panel-head"><div><h2>Engineering workflow</h2><p>Recommended sequence for a controlled firmware update.</p></div></div><div class="grid3"><div class="info"><b>01 · Configure</b><br>Set WebSocket broker, credentials, Device ID and topics. Save the profile.</div><div class="info"><b>02 · Connect</b><br>Connect the browser MQTT client and verify status subscription.</div><div class="info"><b>03 · Bootloader</b><br>Reset target; wait for EC200U MQTT initialization and bootloader receive window.</div><div class="info"><b>04 · Validate</b><br>Select the application BIN built for the connected target. The target validates its own memory layout.</div><div class="info"><b>05 · Transfer</b><br>Send BEGIN, DATA chunks and END; wait for each device ACK.</div><div class="info"><b>06 · Verify</b><br>Require OTA_SUCCESS from the device before treating staging as complete.</div></div></div>
-<div class="panel"><div class="panel-head"><div><h2>Flash partition map</h2><p>Configured 512 KB device layout</p></div><span class="tag">DUAL BANK ASSUMPTION</span></div><table class="table"><tr><th>Region</th><th>Start</th><th>End</th><th>Capacity</th></tr><tr><td>Bootloader</td><td><code>08000000</code></td><td><code>08009FFF</code></td><td>40 KB</td></tr><tr><td>Application</td><td><code>0800A000</code></td><td><code>080447FF</code></td><td>234 KB</td></tr><tr><td>OTA staging</td><td><code>08044800</code></td><td><code>0807EFFF</code></td><td>234 KB</td></tr><tr><td>Metadata</td><td><code>0807F000</code></td><td><code>0807FFFF</code></td><td>4 KB</td></tr></table></div>
-<div class="footer">TESTING BOOTLOADER · Local-first static web application · Use authenticated TLS broker for production</div></main></div><div class="toast" id="toast"></div></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operations dashboard | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/settings.js"></script>
+<script src="assets/vendor/wireless.min.js"></script>
+<script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/wireless.js"></script>
+<script defer src="assets/js/history.js"></script>
+<script defer src="assets/js/dashboard.js"></script>
+<script defer src="assets/js/icons.js"></script>
+</head>
+<body data-page="dashboard"><div class="layout">
+<aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Master &amp; slave firmware</small></div></a>
+<div><div class="nav-title">Workspace</div><nav class="nav">
+<a href="dashboard.html" data-active-page="dashboard"><span></span>Dashboard</a>
+<a href="connectivity.html" data-active-page="connectivity"><span></span>Connectivity</a>
+<a href="ota.html" data-active-page="ota"><span></span>Firmware update</a>
+<a href="devices.html" data-active-page="devices"><span></span>Devices &amp; profiles</a>
+<a href="console.html" data-active-page="console"><span>&#9658;</span>Live console</a>
+<a href="heartbeat.html" data-active-page="heartbeat"><span>&#9829;</span>Heartbeat</a>
+<a href="history.html" data-active-page="history"><span></span>Transfer history</a></nav></div>
+<div class="sidebar-foot">ACTIVE PROFILE<br><b id="profileDevice" style="color:var(--text)">STM32G0B1_OTA_001</b><br><span id="profileBroker">broker.hivemq.com:8884</span></div></aside>
+
+<main class="main">
+<header class="topbar"><div><div class="eyebrow">Firmware engineering suite</div><h1>Operations dashboard</h1></div>
+<div class="top-actions"><span class="pill"><i class="dot" id="mqttDot"></i><span id="mqttHeaderStatus">Wireless offline</span></span><button class="iconbtn" data-theme-toggle>☾ Dark</button></div></header>
+
+<div class="hero"><div><div class="eyebrow">MASTER · 16 SLAVES · 3 LINKS</div><h2>Firmware update operations, in one workspace.</h2><p>Update the master and up to sixteen slaves over a wired cable, a wireless link or Bluetooth, with version checks, a step-by-step console and a complete transfer history.</p></div>
+<div class="hero-modes"><span><i class="ic" data-ic="wired" data-size="22"></i>Wired</span><span><i class="ic" data-ic="wireless" data-size="22"></i>Wireless</span><span><i class="ic" data-ic="bluetooth" data-size="22"></i>Bluetooth</span></div></div>
+
+<div class="cards">
+ <a class="metric mode-card" href="connectivity.html#wired"><span class="mc-ic wired"><i class="ic" data-ic="wired" data-size="24"></i></span><div><small>Wired link</small><strong id="cardWired">No port saved</strong><small id="cardWiredSub">Choose a port on Connectivity</small></div></a>
+ <a class="metric mode-card" href="connectivity.html#wireless"><span class="mc-ic wireless"><i class="ic" data-ic="wireless" data-size="24"></i></span><div><small>Wireless link</small><strong id="cardWireless">—</strong><small id="cardWirelessSub">Offline</small></div></a>
+ <a class="metric mode-card" href="connectivity.html#bluetooth"><span class="mc-ic bluetooth"><i class="ic" data-ic="bluetooth" data-size="24"></i></span><div><small>Bluetooth link</small><strong id="cardBt">No device chosen</strong><small id="cardBtSub">Choose a module on Connectivity</small></div></a>
+ <a class="metric mode-card" href="history.html"><span class="mc-ic history"><i class="ic" data-ic="history" data-size="24"></i></span><div><small>Last transfer</small><strong id="cardLast">—</strong><small id="cardLastSub">No transfers yet</small></div></a>
+</div>
+
+<div class="dashboard-panels">
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="link"></i>Link control</h2><p>Pick how this PC reaches the master, then flash on the Firmware update page.</p></div><span class="tag">3 LINKS</span></div>
+<div class="mode-links">
+ <a href="ota.html?mode=wired"><i class="ic" data-ic="wired" data-size="22"></i><b>Wired</b><small>USB cable</small></a>
+ <a href="ota.html?mode=bluetooth"><i class="ic" data-ic="bluetooth" data-size="22"></i><b>Bluetooth</b><small>Module on master</small></a>
+ <a href="wireless-ota.html"><i class="ic" data-ic="wireless" data-size="22"></i><b>Wireless</b><small>Cellular modem</small></a>
+</div>
+<div class="field"><label>Wireless broker</label><code id="mqttUrlPreview">wss://broker.hivemq.com:8884/mqtt</code></div>
+<div class="actions"><button id="mqttConnect"><i class="ic" data-ic="wireless" data-size="16"></i>Connect wireless</button><button id="mqttDisconnect" class="secondary">Disconnect</button><a class="action-link" href="connectivity.html"><i class="ic" data-ic="gear" data-size="16"></i>Connectivity</a></div>
+<div class="field" style="margin-top:12px"><label>Device topics (command · status)</label><span id="topicPreview" class="topic-list"></span></div></div>
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="bolt"></i>Engineering workflow</h2><p>Recommended sequence for a controlled firmware update.</p></div></div>
+<div class="steps">
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="gear" data-size="20"></i></span><b>01 · Configure</b><br>Choose Wired, Wireless or Bluetooth on Connectivity and save it.</div>
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="link" data-size="20"></i></span><b>02 · Connect</b><br>Open the link; the page confirms the board answers.</div>
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="power" data-size="20"></i></span><b>03 · Restart</b><br>Read device restarts the master and every slave by software.</div>
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="filecheck" data-size="20"></i></span><b>04 · Validate</b><br>Choose the .bin. Master or slave is detected and the version checked.</div>
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="upload" data-size="20"></i></span><b>05 · Transfer</b><br>The file is sent in blocks, each one confirmed by the board.</div>
+ <div class="info"><span class="st-ic"><i class="ic" data-ic="shield" data-size="20"></i></span><b>06 · Verify</b><br>The new version is read back and saved in the history.</div>
+</div></div>
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="layers"></i>Flash memory maps</h2><p>Master (512 KB) and slave (128 KB) layouts.</p></div><span class="tag">DUAL BANK</span></div>
+<div class="map-title"><i class="ic" data-ic="master" data-size="16"></i>Master · STM32G0B1</div>
+<div class="map-bar" aria-hidden="true"><i class="seg boot" style="flex:40"></i><i class="seg app" style="flex:234"></i><i class="seg stage" style="flex:234"></i><i class="seg meta" style="flex:4"></i></div>
+<table class="table map-table"><tr><th>Region</th><th>Start</th><th>Size</th></tr>
+<tr><td><i class="dotk boot"></i>Bootloader</td><td><code>08000000</code></td><td>40 KB</td></tr>
+<tr><td><i class="dotk app"></i>Application</td><td><code>0800A000</code></td><td>234 KB</td></tr>
+<tr><td><i class="dotk stage"></i>Staging</td><td><code>08044800</code></td><td>234 KB</td></tr>
+<tr><td><i class="dotk meta"></i>Install record</td><td><code>0807F000</code></td><td>4 KB</td></tr></table>
+<div class="map-title"><i class="ic" data-ic="slave" data-size="16"></i>Slave · STM32F103</div>
+<div class="map-bar" aria-hidden="true"><i class="seg boot" style="flex:20"></i><i class="seg meta" style="flex:2"></i><i class="seg app" style="flex:53"></i><i class="seg stage" style="flex:53"></i></div>
+<table class="table map-table"><tr><th>Region</th><th>Start</th><th>Size</th></tr>
+<tr><td><i class="dotk boot"></i>Bootloader</td><td><code>08000000</code></td><td>20 KB</td></tr>
+<tr><td><i class="dotk meta"></i>Update log</td><td><code>08005000</code></td><td>2 KB</td></tr>
+<tr><td><i class="dotk app"></i>Application</td><td><code>08005800</code></td><td>53 KB</td></tr>
+<tr><td><i class="dotk stage"></i>Staging</td><td><code>08012C00</code></td><td>53 KB</td></tr></table></div>
+</div>
+
+<div class="footer">TESTING BOOTLOADER · local-first static application · use an authenticated secure broker for production</div>
+</main></div><div class="toast" id="toast"></div></body></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wireless firmware update | TESTING BOOTLOADER</title><link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png"><link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png"><meta name="theme-color" content="#06101f">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/settings.js"></script>
+<script src="assets/vendor/wireless.min.js"></script>
+<script defer src="assets/js/wireless.js"></script>
+<script defer src="assets/js/history.js"></script>
+<script defer src="assets/js/wireless-ota.js"></script>
+<script defer src="assets/js/common.js"></script>
+<script defer src="assets/js/icons.js"></script>
+<script defer src="assets/js/device-picker.js"></script></head>
+<body data-page="wireless-ota"><div class="layout">
+<aside class="sidebar"><a class="brand" href="dashboard.html"><img class="brand-logo" src="assets/img/logo-256.png" width="44" height="44" alt="TS logo"><div><b>TESTING BOOTLOADER</b><small>Master &amp; slave firmware</small></div></a>
+<div><div class="nav-title">Workspace</div><nav class="nav">
+<a href="dashboard.html" data-active-page="dashboard"><span></span>Dashboard</a>
+<a href="connectivity.html" data-active-page="connectivity"><span></span>Connectivity</a>
+<a href="ota.html" data-active-page="ota"><span></span>Firmware update</a>
+<a href="devices.html" data-active-page="devices"><span></span>Devices &amp; profiles</a>
+<a href="console.html" data-active-page="console"><span>&#9658;</span>Live console</a>
+<a href="heartbeat.html" data-active-page="heartbeat"><span>&#9829;</span>Heartbeat</a>
+<a href="history.html" data-active-page="history"><span></span>Transfer history</a></nav></div>
+<div class="sidebar-foot">ACTIVE PROFILE<br><b id="profileDevice">STM32G0B1_OTA_001</b><br><span id="profileBroker">broker.hivemq.com:8884</span></div></aside>
+
+<main class="main">
+<header class="topbar"><div><div class="eyebrow">Step 2 of 2</div><h1>Wireless firmware update</h1></div>
+<div class="top-actions"><div class="mode-tabs"><a href="ota.html?mode=wired"><i class="ic" data-ic="wired" data-size="16"></i>Wired</a><a href="ota.html?mode=bluetooth"><i class="ic" data-ic="bluetooth" data-size="16"></i>Bluetooth</a><a class="active" href="wireless-ota.html"><i class="ic" data-ic="wireless" data-size="16"></i>Wireless</a></div>
+<span class="pill"><i class="dot" id="mqttDot"></i><span id="mqttHeaderStatus">Wireless offline</span></span><button class="iconbtn" data-theme-toggle>☾ Dark</button></div></header>
+
+<div class="transport-layout"><section class="transport-controls">
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="filecheck"></i>1 · Firmware selection</h2><p>Select the application .bin for the wireless update.</p></div><span class="tag">BIN / CRC32</span></div>
+<div class="field"><label>Application firmware (.bin)</label><input id="mqttBinFile" type="file" accept=".bin,application/octet-stream"><span id="mqttFileInfo" class="hint">No firmware file selected.</span><span id="mqttVectorInfo" class="hint">Vector-table information appears after you select a file. Diagnostic only.</span></div>
+<div class="notice">The browser does not assume a particular MCU, flash address or image size. The target bootloader validates its own application layout and rejects an incompatible image before programming.</div></div>
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="wireless"></i>2 · Wireless connection</h2><p>Browser link to the board's cellular modem.</p></div><span class="tag">WIRELESS · SECURE</span></div>
+<div class="field"><label>Connection state</label><strong id="mqttConnection" class="status muted">Disconnected</strong></div>
+<div class="actions"><button id="mqttConnect">Connect</button><button id="mqttDisconnect" class="secondary">Disconnect</button><a class="secondary action-link" href="connectivity.html#wireless">Connection settings</a></div>
+<div id="devicePicker"></div><div class="field"><label>Target device</label><strong id="targetId">STM32G0B0_OTA_001</strong></div></div>
+
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="bolt"></i>3 · Firmware update</h2><p>The update is enabled only after the device reports ready.</p></div><span class="tag">DEVICE CONFIRMATION REQUIRED</span></div>
+<div class="field"><label>Device readiness</label><strong id="mqttReadyState" class="status muted">Waiting for the device to report ready</strong></div>
+<div class="actions"><button id="startMqttOta" disabled>Update wirelessly</button><button id="clearLog" class="secondary">Clear console</button></div>
+<div class="progressline"><span>Transfer progress</span><b id="progressText">0%</b></div><progress id="progress" value="0" max="100"></progress>
+<div class="field"><label>Transfer state</label><strong id="transferState">Idle</strong></div>
+<div class="notice">The button activates only after the device reports ready. Every block is confirmed by the device, and the final image check must succeed before the update counts as done.</div></div>
+
+</section><aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2><i class="ic" data-ic="terminal"></i>Wireless console</h2><p>Device messages, connection events and update confirmations.</p></div><span class="tag">LIVE</span></div><pre id="log" class="live-console">Console ready. Connect the wireless link to see device messages.</pre></div></aside></div>
+<div class="footer">TESTING BOOTLOADER · Wireless firmware update · local-first static application</div>
+</main></div><div class="toast" id="toast"></div></body></html>

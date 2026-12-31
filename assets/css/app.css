@@ -43,25 +43,25 @@ pre.live-console{background:#fff2a6!important;color:#111!important;border:1px so
 
 /* Responsive, viewport-fitted OTA workspaces */
 @media(min-width:1051px){
- body[data-page="mqtt-ota"],body[data-page="usart-ota"]{height:100svh;overflow:hidden}
- body[data-page="mqtt-ota"] .layout,body[data-page="usart-ota"] .layout{height:100svh;min-height:0;grid-template-columns:clamp(205px,15vw,250px) minmax(0,1fr)}
- body[data-page="mqtt-ota"] .main,body[data-page="usart-ota"] .main{height:100svh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:clamp(10px,1.25vw,20px) clamp(12px,1.8vw,28px)}
- body[data-page="mqtt-ota"] .topbar,body[data-page="usart-ota"] .topbar{margin-bottom:clamp(8px,1vh,14px);flex:0 0 auto}
- body[data-page="mqtt-ota"] .transport-layout,body[data-page="usart-ota"] .transport-layout{flex:1;min-height:0;overflow:hidden;grid-template-columns:minmax(390px,1fr) minmax(340px,.96fr);gap:clamp(8px,1vw,14px)}
- body[data-page="mqtt-ota"] .transport-controls,body[data-page="usart-ota"] .transport-controls{min-height:0;overflow:auto;scrollbar-width:thin}
- body[data-page="mqtt-ota"] .transport-console,body[data-page="usart-ota"] .transport-console{position:static;min-height:0;height:100%}
- body[data-page="mqtt-ota"] .console-panel,body[data-page="usart-ota"] .console-panel{height:100%;min-height:0;display:flex;flex-direction:column;margin:0}
- body[data-page="mqtt-ota"] pre.live-console,body[data-page="usart-ota"] pre.live-console{flex:1;min-height:0;max-height:none;margin:0}
- body[data-page="mqtt-ota"] .panel,body[data-page="usart-ota"] .panel{padding:clamp(11px,1vw,16px);margin-bottom:clamp(7px,.8vh,11px)}
- body[data-page="mqtt-ota"] .field,body[data-page="usart-ota"] .field{gap:4px;margin-bottom:8px}
- body[data-page="mqtt-ota"] .notice,body[data-page="usart-ota"] .notice{padding:8px 10px;margin-top:8px}
- body[data-page="mqtt-ota"] .footer,body[data-page="usart-ota"] .footer{display:none}
+ body[data-page="wireless-ota"],body[data-page="legacy-ota"]{height:100svh;overflow:hidden}
+ body[data-page="wireless-ota"] .layout,body[data-page="legacy-ota"] .layout{height:100svh;min-height:0;grid-template-columns:clamp(205px,15vw,250px) minmax(0,1fr)}
+ body[data-page="wireless-ota"] .main,body[data-page="legacy-ota"] .main{height:100svh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:clamp(10px,1.25vw,20px) clamp(12px,1.8vw,28px)}
+ body[data-page="wireless-ota"] .topbar,body[data-page="legacy-ota"] .topbar{margin-bottom:clamp(8px,1vh,14px);flex:0 0 auto}
+ body[data-page="wireless-ota"] .transport-layout,body[data-page="legacy-ota"] .transport-layout{flex:1;min-height:0;overflow:hidden;grid-template-columns:minmax(390px,1fr) minmax(340px,.96fr);gap:clamp(8px,1vw,14px)}
+ body[data-page="wireless-ota"] .transport-controls,body[data-page="legacy-ota"] .transport-controls{min-height:0;overflow:auto;scrollbar-width:thin}
+ body[data-page="wireless-ota"] .transport-console,body[data-page="legacy-ota"] .transport-console{position:static;min-height:0;height:100%}
+ body[data-page="wireless-ota"] .console-panel,body[data-page="legacy-ota"] .console-panel{height:100%;min-height:0;display:flex;flex-direction:column;margin:0}
+ body[data-page="wireless-ota"] pre.live-console,body[data-page="legacy-ota"] pre.live-console{flex:1;min-height:0;max-height:none;margin:0}
+ body[data-page="wireless-ota"] .panel,body[data-page="legacy-ota"] .panel{padding:clamp(11px,1vw,16px);margin-bottom:clamp(7px,.8vh,11px)}
+ body[data-page="wireless-ota"] .field,body[data-page="legacy-ota"] .field{gap:4px;margin-bottom:8px}
+ body[data-page="wireless-ota"] .notice,body[data-page="legacy-ota"] .notice{padding:8px 10px;margin-top:8px}
+ body[data-page="wireless-ota"] .footer,body[data-page="legacy-ota"] .footer{display:none}
 }
 @media(max-width:1050px){
- body[data-page="mqtt-ota"],body[data-page="usart-ota"]{height:auto;min-height:100svh;overflow:auto}
- body[data-page="mqtt-ota"] .transport-layout,body[data-page="usart-ota"] .transport-layout{grid-template-columns:minmax(0,1fr)}
- body[data-page="mqtt-ota"] .transport-console,body[data-page="usart-ota"] .transport-console{position:static}
- body[data-page="mqtt-ota"] pre.live-console,body[data-page="usart-ota"] pre.live-console{min-height:240px;max-height:45svh}
+ body[data-page="wireless-ota"],body[data-page="legacy-ota"]{height:auto;min-height:100svh;overflow:auto}
+ body[data-page="wireless-ota"] .transport-layout,body[data-page="legacy-ota"] .transport-layout{grid-template-columns:minmax(0,1fr)}
+ body[data-page="wireless-ota"] .transport-console,body[data-page="legacy-ota"] .transport-console{position:static}
+ body[data-page="wireless-ota"] pre.live-console,body[data-page="legacy-ota"] pre.live-console{min-height:240px;max-height:45svh}
 }
 @media(max-width:620px){
  .layout{display:block}
@@ -76,7 +76,7 @@ pre.live-console{background:#fff2a6!important;color:#111!important;border:1px so
  .actions button{flex:1 1 auto}
 }
 @media(min-width:1800px){
- body[data-page="mqtt-ota"] .main,body[data-page="usart-ota"] .main{max-width:none}
+ body[data-page="wireless-ota"] .main,body[data-page="legacy-ota"] .main{max-width:none}
 }
 
 .connectivity-tabs{display:flex;gap:8px;margin:0 0 12px}
@@ -84,8 +84,8 @@ pre.live-console{background:#fff2a6!important;color:#111!important;border:1px so
 .connectivity-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .connectivity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .connectivity-grid>.panel{margin:0;padding:clamp(12px,1.2vw,18px)}
-.connectivity-usart-panel{margin:0}
-#usartConnectivity pre.live-console{min-height:120px;max-height:26vh}
+.connectivity-legacy-panel{margin:0}
+#legacyConnectivity pre.live-console{min-height:120px;max-height:26vh}
 @media(max-width:900px){.connectivity-grid{grid-template-columns:1fr}}
 @media(min-width:1051px){
  body[data-page="connectivity"]{height:100svh;overflow:hidden}
@@ -100,19 +100,19 @@ pre.live-console{background:#fff2a6!important;color:#111!important;border:1px so
 }
 
 /* The author display rules must never override the HTML hidden state. */
-.connectivity-grid[hidden],#usartConnectivity[hidden]{display:none!important}
+.connectivity-grid[hidden],#legacyConnectivity[hidden]{display:none!important}
 
-/* Connectivity is a true one-mode workspace: MQTT or USART, never both. */
+/* Connectivity is a true one-mode workspace: wireless or legacy, never both. */
 body[data-page="connectivity"] .connectivity-tabs{position:sticky;top:0;z-index:4;background:var(--bg);padding:4px 0 10px}
 body[data-page="connectivity"] .connectivity-tabs button{min-width:170px;font-weight:700}
-body[data-page="connectivity"] .connectivity-grid[hidden],body[data-page="connectivity"] #usartConnectivity[hidden]{display:none!important}
-body[data-page="connectivity"] #usartConnectivity:not([hidden]){display:block}
+body[data-page="connectivity"] .connectivity-grid[hidden],body[data-page="connectivity"] #legacyConnectivity[hidden]{display:none!important}
+body[data-page="connectivity"] #legacyConnectivity:not([hidden]){display:block}
 #serialPortList{font-family:Consolas,"Courier New",monospace;font-weight:600}
-.usart-ota-layout .transport-controls .panel{margin-bottom:10px}
-.usart-ota-layout #serialPortList{min-height:42px}
+.legacy-ota-layout .transport-controls .panel{margin-bottom:10px}
+.legacy-ota-layout #serialPortList{min-height:42px}
 @media(min-width:1051px){
  body[data-page="connectivity"] .main{overflow-y:auto}
- body[data-page="connectivity"] #usartConnectivity{margin-top:0}
+ body[data-page="connectivity"] #legacyConnectivity{margin-top:0}
 }
 
 /* Connectivity live console and responsive dashboard refinement */
@@ -169,15 +169,15 @@ input,select,button{max-width:100%}
   .nav a{white-space:nowrap;flex:0 0 auto}
   .nav-title,.sidebar-foot{display:none}
   .main{min-height:0;padding:clamp(12px,2vw,22px)}
-  body[data-page="mqtt-ota"],body[data-page="usart-ota"]{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
-  body[data-page="mqtt-ota"] .layout,body[data-page="usart-ota"] .layout{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr)}
-  body[data-page="mqtt-ota"] .main,body[data-page="usart-ota"] .main{height:auto;min-height:0;overflow:visible;display:block}
-  body[data-page="mqtt-ota"] .transport-layout,body[data-page="usart-ota"] .transport-layout{display:grid;grid-template-columns:minmax(0,1fr);flex:none;min-height:0;overflow:visible}
-  body[data-page="mqtt-ota"] .transport-controls,body[data-page="usart-ota"] .transport-controls{overflow:visible;min-height:0}
-  body[data-page="mqtt-ota"] .transport-console,body[data-page="usart-ota"] .transport-console{height:auto;min-height:0}
-  body[data-page="mqtt-ota"] .console-panel,body[data-page="usart-ota"] .console-panel{height:auto;min-height:0}
-  body[data-page="mqtt-ota"] pre.live-console,body[data-page="usart-ota"] pre.live-console{flex:none;min-height:240px;max-height:48vh}
-  body[data-page="mqtt-ota"] .footer,body[data-page="usart-ota"] .footer{display:block}
+  body[data-page="wireless-ota"],body[data-page="legacy-ota"]{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+  body[data-page="wireless-ota"] .layout,body[data-page="legacy-ota"] .layout{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr)}
+  body[data-page="wireless-ota"] .main,body[data-page="legacy-ota"] .main{height:auto;min-height:0;overflow:visible;display:block}
+  body[data-page="wireless-ota"] .transport-layout,body[data-page="legacy-ota"] .transport-layout{display:grid;grid-template-columns:minmax(0,1fr);flex:none;min-height:0;overflow:visible}
+  body[data-page="wireless-ota"] .transport-controls,body[data-page="legacy-ota"] .transport-controls{overflow:visible;min-height:0}
+  body[data-page="wireless-ota"] .transport-console,body[data-page="legacy-ota"] .transport-console{height:auto;min-height:0}
+  body[data-page="wireless-ota"] .console-panel,body[data-page="legacy-ota"] .console-panel{height:auto;min-height:0}
+  body[data-page="wireless-ota"] pre.live-console,body[data-page="legacy-ota"] pre.live-console{flex:none;min-height:240px;max-height:48vh}
+  body[data-page="wireless-ota"] .footer,body[data-page="legacy-ota"] .footer{display:block}
 }
 @media(max-width:700px){
   .topbar{align-items:flex-start;flex-direction:column}
@@ -223,26 +223,26 @@ input,select,button{max-width:100%}
 @keyframes slavePulse{50%{opacity:.3}}
 @media (max-width:640px){.slave-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* ---- USART OTA page: fit the window, no browser zoom needed ----
+/* ---- legacy OTA page: fit the window, no browser zoom needed ----
    >=1200px: the page never scrolls. The left column scrolls on its own with
    the Firmware update panel pinned at its bottom; the console fills the
    right column. <1200px keeps the stacked, scrolling layout above. */
 @media (min-width:1200px){
- body[data-page="usart-ota"]{height:100vh;height:100dvh;overflow:hidden}
- body[data-page="usart-ota"] .layout{height:100vh;height:100dvh;min-height:0;grid-template-columns:minmax(0,clamp(205px,15vw,245px)) minmax(0,1fr)}
- body[data-page="usart-ota"] .sidebar{overflow:auto}
- body[data-page="usart-ota"] .main{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:clamp(10px,1.2vw,18px) clamp(12px,1.6vw,26px)}
- body[data-page="usart-ota"] .topbar{flex:0 0 auto;margin-bottom:10px}
- body[data-page="usart-ota"] .transport-layout{flex:1 1 auto;min-height:0;overflow:hidden;align-items:stretch;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
- body[data-page="usart-ota"] .transport-controls{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;display:flex;flex-direction:column}
- body[data-page="usart-ota"] .transport-controls>.panel{flex:0 0 auto}
- body[data-page="usart-ota"] .transport-controls>.panel:last-child{position:sticky;bottom:0;z-index:3;margin-top:auto;margin-bottom:0;box-shadow:0 -6px 14px -8px rgba(0,0,0,.25)}
- body[data-page="usart-ota"] .transport-console{min-height:0;height:100%}
- body[data-page="usart-ota"] .console-panel{height:100%;min-height:0;margin:0}
- body[data-page="usart-ota"] pre.live-console{flex:1 1 auto;min-height:0;max-height:none;margin:0}
- body[data-page="usart-ota"] .footer{display:none}
- body[data-page="usart-ota"] .slave-chip{min-height:32px;padding:4px 6px;font-size:.84rem}
- body[data-page="usart-ota"] .slave-grid{gap:6px;margin-bottom:8px}
+ body[data-page="legacy-ota"]{height:100vh;height:100dvh;overflow:hidden}
+ body[data-page="legacy-ota"] .layout{height:100vh;height:100dvh;min-height:0;grid-template-columns:minmax(0,clamp(205px,15vw,245px)) minmax(0,1fr)}
+ body[data-page="legacy-ota"] .sidebar{overflow:auto}
+ body[data-page="legacy-ota"] .main{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:clamp(10px,1.2vw,18px) clamp(12px,1.6vw,26px)}
+ body[data-page="legacy-ota"] .topbar{flex:0 0 auto;margin-bottom:10px}
+ body[data-page="legacy-ota"] .transport-layout{flex:1 1 auto;min-height:0;overflow:hidden;align-items:stretch;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+ body[data-page="legacy-ota"] .transport-controls{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;display:flex;flex-direction:column}
+ body[data-page="legacy-ota"] .transport-controls>.panel{flex:0 0 auto}
+ body[data-page="legacy-ota"] .transport-controls>.panel:last-child{position:sticky;bottom:0;z-index:3;margin-top:auto;margin-bottom:0;box-shadow:0 -6px 14px -8px rgba(0,0,0,.25)}
+ body[data-page="legacy-ota"] .transport-console{min-height:0;height:100%}
+ body[data-page="legacy-ota"] .console-panel{height:100%;min-height:0;margin:0}
+ body[data-page="legacy-ota"] pre.live-console{flex:1 1 auto;min-height:0;max-height:none;margin:0}
+ body[data-page="legacy-ota"] .footer{display:none}
+ body[data-page="legacy-ota"] .slave-chip{min-height:32px;padding:4px 6px;font-size:.84rem}
+ body[data-page="legacy-ota"] .slave-grid{gap:6px;margin-bottom:8px}
 }
 
 /* ===== 2026-12 redesign: wired / wireless, target badges, version modal ===== */
@@ -549,6 +549,8 @@ body[data-page="ota"] #fNote{margin-top:4px}
 }
 @media (max-width:899.98px){body[data-page="ota"] .slave-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.kv.kv-2col{grid-template-columns:max-content minmax(0,1fr)}.kv.kv-2col .kv-wide{grid-column:auto}}
 .head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.restart-opt{font-size:11.5px;white-space:nowrap;padding:5px 9px;border:1px dashed var(--line);border-radius:8px;background:var(--surface2);cursor:pointer}
+.restart-opt input{margin:0}
 .conn-row{display:grid;grid-template-columns:minmax(0,1fr) 104px auto auto;gap:6px;align-items:center}
 .conn-row select{padding:7px 9px}
 .kv.kv-3col{grid-template-columns:repeat(3,max-content minmax(0,1fr));gap:4px 10px;align-items:center}
@@ -670,7 +672,7 @@ body[data-page="ota"] #fNote{margin-top:4px}
  body[data-page="ota"] .transport-controls>.panel:last-child{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
  body[data-page="ota"] .slave-box{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
  body[data-page="ota"] .slave-grid{flex:1 1 auto;grid-auto-rows:minmax(46px,1fr);align-content:stretch;min-height:0}
- body[data-page="mqtt-ota"] .transport-controls>.panel:last-child{flex:1 1 auto}
+ body[data-page="wireless-ota"] .transport-controls>.panel:last-child{flex:1 1 auto}
  body[data-page="connectivity"] .mode-pane:not([hidden]){flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
  body[data-page="connectivity"] .mode-pane>.panel{flex:1 1 auto;display:flex;flex-direction:column}
  body[data-page="connectivity"] .wiring{margin-top:auto}
@@ -747,3 +749,80 @@ body[data-page="ota"] #fNote{margin-top:4px}
 .panel-head:has(.con-btns){flex-wrap:wrap}
 .env-banner{flex:0 0 auto;margin:0 0 10px;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:650;
  color:#3b2a00;background:linear-gradient(180deg,#ffe08a,#f5c451);border:1px solid #c9973a;box-shadow:0 6px 16px -8px rgba(185,138,42,.7)}
+
+/* =====================================================================
+   SYMBOLS, THREE LINK TYPES (Wired / Wireless / Bluetooth), DASHBOARD
+   ===================================================================== */
+[hidden]{display:none!important}
+.ic{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:0}
+.ic-svg{display:block;flex:0 0 auto}
+.panel h2 .ic{margin-right:2px;color:var(--accent2)}
+.nav a .nav-ic{display:inline-flex;align-items:center;justify-content:flex-start;width:28px;line-height:0}
+.nav a .nav-ic .ic-svg{opacity:.9}
+.nav a.active .nav-ic .ic-svg{filter:drop-shadow(0 0 5px rgba(226,178,76,.65))}
+
+/* mode tabs: icon + label, buttons or links */
+.mode-tabs a,.mode-tabs button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.mode-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.mode-tabs .ic{margin:0}
+
+/* connection rows */
+.conn-row.bt-row{grid-template-columns:minmax(0,1fr) 120px auto}
+.conn-row.bt-row input{padding:7px 9px}
+.conn-row[hidden]{display:none!important}
+
+/* dashboard: link cards with symbols */
+.metric.mode-card{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;cursor:pointer}
+.metric.mode-card>div{min-width:0}
+.metric.mode-card strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-ic{width:50px;height:50px;flex:0 0 50px;border-radius:14px;display:grid;place-items:center;color:#fff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.18),0 10px 18px -8px rgba(0,0,0,.55)}
+.mc-ic.wired{background:linear-gradient(150deg,#f6d57e,#b98a2a);color:#1d1503}
+.mc-ic.wireless{background:linear-gradient(150deg,#58b8ff,#1d6fd0)}
+.mc-ic.bluetooth{background:linear-gradient(150deg,#8a7bff,#4a3fd0)}
+.mc-ic.history{background:linear-gradient(150deg,#46d8a8,#128a69)}
+.metric.mode-card small.good,.metric.mode-card strong.good{color:var(--good)}
+.metric.mode-card strong.bad{color:var(--bad)}
+
+/* hero chips */
+.hero-modes{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.hero-modes span{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1px solid rgba(226,178,76,.55);color:#f6d57e;font-weight:700;font-size:13px;
+ background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 16px -10px rgba(0,0,0,.7)}
+
+/* link control: three big buttons */
+.mode-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.mode-links a{display:grid;justify-items:center;gap:2px;padding:12px 6px;border-radius:12px;border:1px solid var(--line);text-align:center;color:var(--text);
+ background:linear-gradient(180deg,var(--surface2),var(--surface));box-shadow:var(--depth);transition:transform .15s,border-color .15s}
+.mode-links a:hover{transform:translateY(-3px);border-color:var(--accent)}
+.mode-links a .ic{color:var(--accent2);margin-bottom:3px}
+.mode-links a small{color:var(--muted);font-size:10.5px}
+.topic-list{display:grid;gap:5px}
+.topic-list code{display:block;white-space:normal;overflow-wrap:anywhere}
+
+/* workflow steps */
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steps .info{margin:0;font-size:12px;border-radius:12px}
+.st-ic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;margin-bottom:5px;color:var(--accent2);
+ background:color-mix(in srgb,var(--accent) 14%,var(--surface));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+
+/* flash memory maps */
+.map-title{display:flex;align-items:center;gap:7px;font-weight:750;font-size:12.5px;margin:6px 0 2px}
+.map-title .ic{color:var(--accent2)}
+.map-bar{display:flex;gap:2px;height:16px;border-radius:9px;overflow:hidden;margin:6px 0 8px;box-shadow:var(--well)}
+.map-bar .seg{display:block;min-width:4px;height:100%}
+.seg.boot,.dotk.boot{background:linear-gradient(180deg,#f6d57e,#b98a2a)}
+.seg.app,.dotk.app{background:linear-gradient(180deg,#58b8ff,#1d6fd0)}
+.seg.stage,.dotk.stage{background:linear-gradient(180deg,#46d8a8,#128a69)}
+.seg.meta,.dotk.meta{background:linear-gradient(180deg,#a8b3c6,#6c7a92)}
+.dotk{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.map-table{display:table!important;margin-bottom:6px}
+.map-table td,.map-table th{padding:4px 8px}
+
+/* keep the dashboard panels readable on one screen */
+@media (min-width:900px) and (min-height:560px){
+ body[data-page="dashboard"] .dashboard-panels{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+ body[data-page="dashboard"] .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body[data-page="dashboard"] .hero{align-items:center}
+}
+@media (max-width:1100px){.hero-modes{justify-content:flex-start}}
+@media (max-width:700px){.mode-links{grid-template-columns:1fr}.steps{grid-template-columns:1fr}}

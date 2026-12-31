@@ -15,6 +15,8 @@
     const body = document.getElementById('historyRows'); if (!body) return;
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const methodName = m => /wireless|mqtt/i.test(m || '') ? 'Wireless' : /blue/i.test(m || '') ? 'Bluetooth' : /wired|serial/i.test(m || '') ? 'Wired' : (m || '');
+    const clean = v => String(v ?? '').replace(/MQTT/gi, 'wireless').replace(/USART\d?|UART\d?/gi, 'serial port');
     const dash = v => (v === undefined || v === null || v === '') ? '—' : v;
     const target = r => r.target || (/slave/i.test(r.evidence || '') ? 'Slave' : (/master/i.test(r.evidence || '') ? 'Master' : '—'));
     const resultOf = r => String(r.result || '').toUpperCase();
@@ -47,13 +49,13 @@
           : '—';
         return `<tr class="r-${resultOf(r).toLowerCase()}">
           <td>${when(r.completedAt)}</td>
-          <td><span class="tchip t-${t.toLowerCase()}">${esc(t)}</span>${slaves}<small>${esc(r.method || '')}</small></td>
+          <td><span class="tchip t-${t.toLowerCase()}">${esc(t)}</span>${slaves}<small>${esc(methodName(r.method))}</small></td>
           <td class="ver-cell">${verCell}</td>
           <td class="file-cell"><b title="${esc(r.fileName)}">${esc(dash(r.fileName))}</b><small title="${esc(r.link)}">${esc(r.link || r.deviceId || '')}</small></td>
           <td class="mono">${r.bytes ? Number(r.bytes).toLocaleString() + ' B' : '—'}<small>${esc(dash(r.crc32))}</small></td>
           <td class="mono">${esc(dash(r.duration))}</td>
           <td>${badge(r)}</td>
-          <td class="det-cell">${r.perSlave ? `<div class="ps-row">${perSlave(r.perSlave)}</div>` : ''}<span title="${esc(r.evidence)}">${esc(dash(r.evidence))}</span></td></tr>`;
+          <td class="det-cell">${r.perSlave ? `<div class="ps-row">${perSlave(r.perSlave)}</div>` : ''}<span title="${esc(clean(r.evidence))}">${esc(dash(clean(r.evidence)))}</span></td></tr>`;
       }).join('') : `<tr><td colspan="8" class="empty-row">${read().length ? 'No record matches the filter.' : 'No transfer records yet. Completed, failed and cancelled flash attempts appear here.'}</td></tr>`;
     }
     render();
@@ -63,7 +65,7 @@
     $('exportHistory')?.addEventListener('click', () => {
       const rows = read();
       const headers = ['Record ID', 'Started', 'Completed', 'Method', 'Link', 'Device ID', 'Target', 'Slaves', 'Version before', 'Version after', 'Per-slave result', 'Firmware file', 'Bytes', 'CRC32', 'Duration', 'Result', 'Details'];
-      const data = rows.map(r => [r.id, r.startedAt, r.completedAt, r.method, r.link, r.deviceId, target(r), r.slaves, r.fromVersion, r.toVersion, r.perSlave, r.fileName, r.bytes, r.crc32, r.duration, r.result, r.evidence]);
+      const data = rows.map(r => [r.id, r.startedAt, r.completedAt, methodName(r.method), r.link, r.deviceId, target(r), r.slaves, r.fromVersion, r.toVersion, r.perSlave, r.fileName, r.bytes, r.crc32, r.duration, r.result, clean(r.evidence)]);
       const stamp = new Date().toISOString().slice(0, 10);
       if (window.XLSX) {
         const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
