@@ -11,7 +11,7 @@
  /* lineFilter: on wired / Bluetooth the master also prints its debug (TX REQ,
   * AT commands, ...). Only lines containing this text are heartbeats.
   * The firmware heartbeat packet is "CALON$01,date,time,<station id>,...#". */
- const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',lineFilter:'CALON$'};
+ const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',lineFilter:'CALON$',autoCsv:true,more:false};
  const MODES={wired:'WIRED',bluetooth:'BLUETOOTH',wireless:'WIRELESS'};
  const $=id=>document.getElementById(id);
  const load=()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaults}}};
@@ -44,7 +44,6 @@
   const s=$('hbStatus');if(s){s.textContent=text;s.className='status '+(ok?'good':'muted')}
   const h=$('hbHeaderStatus');if(h)h.textContent=`Heartbeat · ${(link||cfg.mode)} · ${text.toLowerCase()}`;
   const d=$('hbDot');if(d)d.className='dot '+(ok?'good':'');
-  $('cBroker').textContent=text;
   const busy=!!(client||link);
   $('hbConnect').disabled=busy;$('hbDisconnect').disabled=!busy;
   for(const id of ['hbWPort','hbBaud','hbAddPort','hbBtDev','hbBtChoose'])if($(id))$(id).disabled=busy;
@@ -63,11 +62,12 @@
   cfg.mode=m;save(cfg);
   document.querySelectorAll('[data-hbmode]').forEach(b=>b.classList.toggle('active',b.dataset.hbmode===m));
   $('hbPaneWired').hidden=m!=='wired';$('hbPaneBt').hidden=m!=='bluetooth';$('hbPaneWireless').hidden=m!=='wireless';
-  $('hbCopyOta').hidden=m!=='wireless';
+  /* ⋮ settings that belong to this link */
+  $('hbMoreWired').hidden=m!=='wired';$('hbMoreWireless').hidden=m!=='wireless';$('hbFilterField').hidden=m==='wireless';
   $('hbModeTag').textContent=MODES[m];
-  $('hbModeHint').textContent=m==='wired'?'USB-serial cable to the board. Pick a saved port, press Connect.'
-   :m==='bluetooth'?'Bluetooth serial module on the board. Pick a saved device, press Connect.'
-   :'MQTT broker. Pick a saved device, a public broker or your own broker.';
+  $('hbModeHint').textContent=m==='wired'?'Pick a saved port, press Connect. ⋮ = more settings.'
+   :m==='bluetooth'?'Pick a saved Bluetooth device, press Connect. ⋮ = more settings.'
+   :'Pick a saved device, press Connect. ⋮ = broker and more settings.';
   if(m==='wired')refreshPorts();if(m==='bluetooth')refreshBt();
   sideText();setStatus(connected?'Connected':'Not connected',connected);
  }
@@ -118,7 +118,7 @@
  function toForm(){
   $('hbPreset').value=cfg.preset;
   for(const [id,k] of Object.entries(FIELDS))$(id).value=cfg[k]??'';
-  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.lineFilter||'';
+  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.lineFilter||'';$('hbAutoCsv').checked=cfg.autoCsv!==false;
   const custom=cfg.preset==='custom';
   for(const id of ['hbScheme','hbHost','hbPort','hbPath'])$(id).disabled=!custom;
   refreshUrl();
@@ -126,7 +126,7 @@
  function fromForm(){
   for(const [id,k] of Object.entries(FIELDS))cfg[k]=$(id).value.trim();
   cfg.offlineAfter=Math.max(2,Number($('hbOffline').value)||30);
-  cfg.hex=$('hbHex').checked;cfg.lineFilter=$('hbFilter').value;cfg.baud=$('hbBaud').value;
+  cfg.hex=$('hbHex').checked;cfg.lineFilter=$('hbFilter').value;cfg.baud=$('hbBaud').value;cfg.autoCsv=$('hbAutoCsv').checked;
   save(cfg);refreshUrl();
  }
  function refreshUrl(){
@@ -180,7 +180,58 @@
  /* ---- receive (all links) ---- */
  /* station id from the firmware packet: CALON$01,ddmmyyyy,hhmmss,SS00000000,... */
  const stationOf=s=>{const m=/CALON\$[^,]*,[^,]*,[^,]*,([A-Za-z0-9_-]{2,20})/.exec(s);return m?m[1]:null};
- /* silent: the line is already in the console (wired / Bluetooth print every line) */
+ /* ---- session: everything received between Connect and Disconnect ----
+  * The timer starts when the first data arrives. On Disconnect (or when the
+  * port is lost) the whole session is saved as CSV: date, time, ms, source,
+  * heartbeat, station, data. */
+ const pad2=n=>String(n).padStart(2,'0');
+ const datePart=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+ const timePart=d=>`${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+ const msPart=d=>String(d.getMilliseconds()).padStart(3,'0');
+ const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000));const h=Math.floor(s/3600);return `${h?h+':':''}${pad2(Math.floor(s/60)%60)}:${pad2(s%60)}`};
+ const MAX_ROWS=500000;
+ let session=null;                  // {start, first, end, rows:[[Date,source,isHb,data]], mode, saved}
+ function sessionStart(m){session={start:new Date(),first:null,end:null,rows:[],mode:m,saved:false};renderSession()}
+ function sessionAdd(src,data,isHb){
+  if(!session||session.end)return;
+  const t=new Date();if(!session.first)session.first=t;
+  if(session.rows.length<MAX_ROWS)session.rows.push([t,src,isHb,data]);
+  else if(session.rows.length===MAX_ROWS){session.rows.push([t,src,false,'… session limit reached, later lines are only in the console …'])}
+ }
+ function renderSession(){
+  const e=$('cSession');if(!e)return;
+  if(!session){e.textContent='—';return}
+  if(!session.first){e.textContent=session.end?'—':'waiting…';return}
+  e.textContent=dur((session.end||new Date())-session.first)+(session.end?' (ended)':'');
+ }
+ async function saveSession(s,auto){
+  if(!s||!s.rows.length){toast('Nothing received in this session yet.');return}
+  if(!window.TBFiles){toast('common.js did not load.');return}
+  const rows=[['date','time','ms','source','heartbeat','station','data'],
+   ...s.rows.map(([t,src,hb,d])=>[datePart(t),timePart(t),msPart(t),src,hb?'yes':'',hb?(stationOf(d)||''):'',d])];
+  const name=`Heartbeat_${s.mode}_${TBFiles.stamp(s.start)}.csv`;
+  try{
+   const n=await TBFiles.saveFile(name,['csv'],()=>TBFiles.csvText(rows));
+   if(n){s.saved=true;toast(`Session saved: ${n} (${s.rows.length} lines)`);log(`Session saved: ${n} (${s.rows.length} lines, ${s.first?dur((s.end||new Date())-s.first):'00:00'})`)}
+   else if(auto)log('Session CSV was not saved (cancelled). Press “Save session CSV” to save it now.');
+  }catch(e){toast('Could not save the CSV: '+e.message);log('Could not save the CSV: '+e.message)}
+ }
+ async function sessionEnd(){
+  if(!session||session.end)return;
+  session.end=new Date();renderSession();
+  if(cfg.autoCsv!==false&&session.rows.length)await saveSession(session,true);
+ }
+
+ /* live "Last heartbeat" box under the table */
+ function showLast(key,text){
+  const t=new Date();
+  $('hbLastSrc').textContent=key;
+  $('hbLastTime').textContent=`${datePart(t)} ${timePart(t)}`;
+  $('hbLastData').textContent=text;
+  const box=$('hbLastBox');box.classList.remove('hb-flash');void box.offsetWidth;box.classList.add('hb-flash');
+ }
+
+ /* silent: the line is already in the console and in the session (wired / Bluetooth) */
  function onMessage(topic,payload,silent){
   const b=bytesOf(payload),d=describe(b),now=Date.now();
   total++;lastAt=now;
@@ -190,7 +241,9 @@
   if(!r){r={key,count:0,first:now,last:0,intervals:[],size:0,text:''};devices.set(key,r)}
   if(r.last)r.intervals.push(now-r.last);if(r.intervals.length>20)r.intervals.shift();
   r.last=now;r.count++;r.size=b.length;r.text=d.text;
-  if(!silent)log(cfg.hex?hex(b,400):(d.binary?hex(b,400):d.text));      // only time + data
+  const shown=cfg.hex||d.binary?hex(b,4000):d.text;
+  if(!silent){log(shown);sessionAdd(topic,shown,true)}      // only time + data
+  showLast(key,shown);
   render();
  }
  /* Is this line a heartbeat (Devices table)? The master also prints its debug
@@ -206,10 +259,13 @@
   TBSerial.onLine(l=>{
    if(!mine()||cfg.hex)return;
    log(l);
-   if(!l.startsWith('[link error]')&&passes(l))onMessage(source,enc.encode(l),true);
+   const hb=!l.startsWith('[link error]')&&passes(l);
+   sessionAdd(source,l,hb);                     // every line goes into the session CSV
+   if(hb)onMessage(source,enc.encode(l),true);
   });
-  TBSerial.onBytes(b=>{if(mine()&&cfg.hex){log(hex(b,400));if(passes(new TextDecoder().decode(b)))onMessage(source,b,true)}});
-  TBSerial.onState(open=>{if(!open&&(link==='wired'||link==='bluetooth')){log(`${link==='wired'?'Wired port':'Bluetooth'} closed`);link=null;setStatus('Disconnected',false)}});
+  TBSerial.onBytes(b=>{if(mine()&&cfg.hex){const h=hex(b,100000);log(h);const hb=passes(new TextDecoder().decode(b));sessionAdd(source,h,hb);if(hb)onMessage(source,b,true)}});
+  /* port lost (unplugged, Bluetooth dropped): end the session and save it */
+  TBSerial.onState(open=>{if(!open&&(link==='wired'||link==='bluetooth')){log(`${link==='wired'?'Wired port':'Bluetooth'} closed`);link=null;setStatus('Disconnected',false);sessionEnd()}});
  }
 
  /* ---- connect ---- */
@@ -231,12 +287,13 @@
    }
    setStatus('Connecting…',false);log(`Connecting ${m==='wired'?'wired port':'Bluetooth'} …`);
    link=m;
+   sessionStart(m);
    await TBSerial.connect();
    if(m==='bluetooth')refreshBt();else refreshPorts();
    setStatus('Connected',true);
    log(`Connected (${m==='wired'?TBSerial.wiredLabel():TBSerial.bluetoothLabel()}). Showing every ${cfg.hex?'byte (HEX)':'line'}; heartbeats counted in the table: ${cfg.lineFilter?`lines containing “${cfg.lineFilter}”`:'every line'}.`);
   }catch(e){
-   link=null;setStatus('Connection failed',false);log('NOT CONNECTED: '+e.message);toast(e.message);
+   link=null;session=null;renderSession();setStatus('Connection failed',false);log('NOT CONNECTED: '+e.message);toast(e.message);
   }
  }
  function connectWireless(){
@@ -251,7 +308,7 @@
   const cid='TB_HEARTBEAT_'+Math.random().toString(36).slice(2,9);
   const o={clientId:cid,clean:true,connectTimeout:15000,keepalive:30,reconnectPeriod:3000,protocolVersion:4};
   if(cfg.username)o.username=cfg.username;if(cfg.password)o.password=cfg.password;
-  link='wireless';setStatus('Connecting…',false);log(`Connecting to ${urlOf(cfg)} …`);
+  link='wireless';sessionStart('wireless');setStatus('Connecting…',false);log(`Connecting to ${urlOf(cfg)} …`);
   let c;try{c=mqtt.connect(urlOf(cfg),o)}catch(e){link=null;setStatus('Connection failed',false);log('ERROR: '+e.message);return}
   client=c;setStatus('Connecting…',false);
   c.on('connect',()=>{
@@ -274,9 +331,11 @@
   c.on('close',()=>{if(client===c&&!connected)return;if(client===c)setStatus('Disconnected',false)});
   c.on('error',e=>{log('ERROR: '+(e&&e.message||e));if(client===c)setStatus('Link error',false)});
  }
- function disconnectWireless(quiet){
+ function disconnectWireless(quiet,noSave){
+  const had=!!client;
   if(client){const c=client;client=null;try{c.removeAllListeners();c.on('error',()=>{});c.end(true)}catch{}}
   if(link==='wireless')link=null;
+  if(had&&session&&session.mode==='wireless'){if(noSave){if(!session.end)session.end=new Date()}else sessionEnd()}
   if(!quiet){setStatus('Not connected',false);log('Disconnected by the user')}
  }
  function connect(){
@@ -289,7 +348,13 @@
   }
  }
  async function disconnect(){
-  if(link==='wired'||link==='bluetooth'){const m=link;link=null;try{await TBSerial.close()}catch{}setStatus('Not connected',false);log(`${m==='wired'?'Wired port':'Bluetooth'} disconnected by the user`);return}
+  if(link==='wired'||link==='bluetooth'){
+   const m=link;link=null;
+   const saving=sessionEnd();              // started inside the click, so the Save dialog is allowed
+   try{await TBSerial.close()}catch{}
+   setStatus('Not connected',false);log(`${m==='wired'?'Wired port':'Bluetooth'} disconnected by the user`);
+   await saving;return;
+  }
   disconnectWireless(false);
  }
 
@@ -315,13 +380,22 @@
   $('cOnline').textContent=`${on} / ${devices.size}`;
   $('cCount').textContent=String(total);
   $('cLast').textContent=lastAt?ago(now-lastAt):'—';
+  renderSession();
  }
- function csv(){
-  const q=s=>`"${String(s).replace(/"/g,'""')}"`,rows=[['source','status','last_seen','interval_s','count','bytes','data']];
+ /* the Devices table itself as CSV */
+ async function csv(){
   const now=Date.now(),limit=cfg.offlineAfter*1000;
-  for(const r of devices.values())rows.push([r.key,(now-r.last)<=limit?'online':'offline',new Date(r.last).toISOString(),avg(r.intervals).toFixed(1),r.count,r.size,r.text]);
-  const blob=new Blob([rows.map(x=>x.map(q).join(',')).join('\r\n')],{type:'text/csv'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='heartbeat-devices.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const rows=[['source','status','last_seen_date','last_seen_time','interval_s','count','bytes','last_data']];
+  for(const r of devices.values()){const t=new Date(r.last);rows.push([r.key,(now-r.last)<=limit?'online':'offline',datePart(t),timePart(t),avg(r.intervals).toFixed(1),r.count,r.size,r.text])}
+  if(rows.length===1){toast('The table is empty.');return}
+  try{const n=await TBFiles.saveFile(`Heartbeat_table_${TBFiles.stamp(new Date())}.csv`,['csv'],()=>TBFiles.csvText(rows));if(n)toast(`Table saved: ${n}`)}
+  catch(e){toast('Could not save: '+e.message)}
+ }
+ /* ⋮ more settings */
+ function applyMore(){
+  const open=!!cfg.more;
+  $('hbMore').hidden=!open;
+  const b=$('hbMoreBtn');b.classList.toggle('on',open);b.setAttribute('aria-expanded',String(open));b.title=open?'Hide the extra settings':'More settings';
  }
 
  document.addEventListener('DOMContentLoaded',()=>{
@@ -345,10 +419,19 @@
    try{const w=TBSettings.load();Object.assign(cfg,{preset:'custom',scheme:w.scheme,host:w.host,port:w.port,path:w.path,username:w.username,password:w.password});save(cfg);toForm();toast('Copied from the wireless firmware settings')}
    catch{toast('Could not read the wireless firmware settings')}
   });
-  $('hbReset').addEventListener('click',()=>{devices.clear();total=0;lastAt=0;render()});
+  $('hbReset').addEventListener('click',()=>{devices.clear();total=0;lastAt=0;
+   $('hbLastSrc').textContent='—';$('hbLastTime').textContent='waiting for data…';$('hbLastData').textContent='—';render()});
   $('hbCsv').addEventListener('click',csv);
+  $('hbSaveNow').addEventListener('click',()=>saveSession(session,false));
+  $('hbAutoCsv').addEventListener('change',fromForm);
+  $('hbMoreBtn').addEventListener('click',()=>{cfg.more=!cfg.more;save(cfg);applyMore()});
+  applyMore();
   $('clearConsole').addEventListener('click',()=>{$('hbLog').textContent='Console cleared.'});
   setInterval(render,1000);
  });
- window.addEventListener('beforeunload',()=>disconnectWireless(true));
+ /* closing the page with received data that was not saved: ask first */
+ window.addEventListener('beforeunload',e=>{
+  if(session&&session.rows.length&&!session.saved){e.preventDefault();e.returnValue='';return}
+  disconnectWireless(true,true);
+ });
 })();

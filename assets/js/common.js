@@ -29,23 +29,39 @@
  const pad=n=>String(n).padStart(2,'0');
  const fileStamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
  const fullStamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
- async function saveText(text,suggested){
-  /* Chrome / Edge: real "Save as" dialog, so you pick the folder and the name. */
+ const FILE_TYPES={
+  txt:{description:'Text log (.txt)',accept:{'text/plain':['.txt']},mime:'text/plain;charset=utf-8'},
+  csv:{description:'CSV for Excel (.csv)',accept:{'text/csv':['.csv']},mime:'text/csv;charset=utf-8'}
+ };
+ /* Save a file. kinds: ['txt'] or ['csv'] or ['csv','txt'] (first = default).
+  * make(kind) returns the file content for the chosen type.
+  * Chrome / Edge: a real "Save as" dialog, you pick the folder, the name and
+  * (when offered) the type. Other browsers: asks the name, saves to Downloads. */
+ async function saveFile(suggested,kinds,make){
+  if(typeof kinds==='string')kinds=[kinds];
+  const kindOf=name=>{const m=/\.([a-z0-9]+)$/i.exec(name||'');const k=m&&m[1].toLowerCase();return kinds.includes(k)?k:kinds[0]};
   if(window.showSaveFilePicker){
    try{
-    const h=await window.showSaveFilePicker({suggestedName:suggested,types:[{description:'Text log',accept:{'text/plain':['.txt']}}]});
-    const w=await h.createWritable();await w.write(text);await w.close();
+    const h=await window.showSaveFilePicker({suggestedName:suggested,types:kinds.map(k=>({description:FILE_TYPES[k].description,accept:FILE_TYPES[k].accept}))});
+    const w=await h.createWritable();await w.write(make(kindOf(h.name)));await w.close();
     return h.name;
-   }catch(e){if(e&&e.name==='AbortError')return null;/* blocked here: fall back to download */}
+   }catch(e){if(e&&e.name==='AbortError')return null;/* not allowed here (no click): fall back to download */}
   }
-  /* Other browsers: ask for the name, the file goes to the Downloads folder. */
-  let name=prompt('File name for the log',suggested);
+  let name=prompt(`File name (${kinds.map(k=>'.'+k).join(' or ')})`,suggested);
   if(name===null)return null;
-  name=(name.trim()||suggested).replace(/[\\/:*?"<>|]+/g,'_');if(!/\.txt$/i.test(name))name+='.txt';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;
+  name=(name.trim()||suggested).replace(/[\\/:*?"<>|]+/g,'_');
+  if(!new RegExp(`\\.(${kinds.join('|')})$`,'i').test(name))name+='.'+kinds[0];
+  const k=kindOf(name);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([make(k)],{type:FILE_TYPES[k].mime}));a.download=name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   return name;
  }
+ const saveText=(text,suggested)=>saveFile(suggested,['txt'],()=>text);
+ /* CSV helpers (Excel opens UTF-8 correctly with the BOM) */
+ const csvCell=v=>{const s=String(v??'');return /[",\r\n]/.test(s)||/^\s|\s$/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+ const csvText=rows=>'\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+ window.TBFiles={saveFile,saveText,csvText,csvCell,
+  stamp:d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`};
  function consoleTools(pre){
   const panel=pre.closest('.panel');if(!panel||pre.dataset.tools)return;pre.dataset.tools='1';
   let paused=false,newLines=0,lastLen=pre.textContent.length,trimming=false,lastSeen=pre.textContent;
@@ -55,19 +71,24 @@
   const pause=mk('⏸ Stop','Stop scrolling so you can read; new messages are still collected and saved');
   const copy=mk('⧉ Copy','Copy all console messages');
   const save=mk('🖫 Save log','Save everything in this console as a .txt file: choose the name and the folder');
-  const recBtn=mk('● Record','Start recording: from now on every new message is recorded with date and time. Press again to stop and save the .txt file.');
+  const recBtn=mk('● Record','Start recording: from now on every new message is recorded with date and time. Press again to stop and save it as .csv (Excel) or .txt.');
   wrap.append(recBtn,pause,copy,save);
   /* ---- Record: start -> live data is collected -> stop -> save as .txt ---- */
   let rec=null,recTimer=null;
   const msStamp=d=>`${fullStamp(d)}.${String(d.getMilliseconds()).padStart(3,'0')}`;
   /* every line gets the date and time at the moment it arrives */
-  const recLine=s=>{if(rec&&s.trim()!==''){rec.lines.push(`${msStamp(new Date())}  ${s}`);rec.open=false}};
+  /* each entry: {t: arrival time, s: text}; saved as .csv or .txt */
+  const recLine=s=>{if(rec&&s.trim()!==''){rec.lines.push({t:new Date(),s});rec.open=false}};
   const recFeed=delta=>{
    if(!rec||!delta)return;
    const parts=delta.split('\n');
-   if(parts[0]!==''){if(rec.open&&rec.lines.length)rec.lines[rec.lines.length-1]+=parts[0];else{rec.lines.push(`${msStamp(new Date())}  ${parts[0]}`);rec.open=true}}
-   for(let i=1;i<parts.length;i++){if(parts[i]===''){rec.open=false;continue}rec.lines.push(`${msStamp(new Date())}  ${parts[i]}`);rec.open=true}
+   if(parts[0]!==''){if(rec.open&&rec.lines.length)rec.lines[rec.lines.length-1].s+=parts[0];else{rec.lines.push({t:new Date(),s:parts[0]});rec.open=true}}
+   for(let i=1;i<parts.length;i++){if(parts[i]===''){rec.open=false;continue}rec.lines.push({t:new Date(),s:parts[i]});rec.open=true}
   };
+  const datePart=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const timePart=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  /* "[15:06:21] RX ‹ text" -> "RX ‹ text" for the CSV data column */
+  const msgPart=s=>s.replace(/^\[[^\]]{4,16}\]\s?/,'');
   const dur=ms=>{const s=Math.floor(ms/1000);return `${pad(Math.floor(s/60))}:${pad(s%60)}`};
   const recShow=()=>{if(rec)recBtn.textContent=`■ Stop & save  ${dur(Date.now()-rec.start)} · ${rec.lines.length} lines`};
   async function recStop(){
@@ -76,10 +97,12 @@
    const end=new Date();
    const title=(document.querySelector('.topbar h1')?.textContent||document.title).trim();
    const head=panel.querySelector('.panel-head h2')?.textContent.trim()||'Console';
-   const text=`TESTING BOOTLOADER - ${title} - ${head} - RECORDING\r\nStarted ${fullStamp(new Date(r.start))}   Stopped ${fullStamp(end)}   Duration ${dur(end-r.start)}   ${r.lines.length} lines\r\nEach line: date time.milliseconds   [console time] message\r\n${'-'.repeat(60)}\r\n${r.lines.join('\r\n')}\r\n`;
-   const name=`${title.replace(/[^A-Za-z0-9]+/g,'_')}_record_${fileStamp(new Date(r.start))}.txt`;
+   const make=kind=>kind==='csv'
+    ? csvText([['date','time','ms','message'],...r.lines.map(x=>[datePart(x.t),timePart(x.t),String(x.t.getMilliseconds()).padStart(3,'0'),msgPart(x.s)])])
+    : `TESTING BOOTLOADER - ${title} - ${head} - RECORDING\r\nStarted ${fullStamp(new Date(r.start))}   Stopped ${fullStamp(end)}   Duration ${dur(end-r.start)}   ${r.lines.length} lines\r\nEach line: date time.milliseconds   [console time] message\r\n${'-'.repeat(60)}\r\n${r.lines.map(x=>`${msStamp(x.t)}  ${x.s}`).join('\r\n')}\r\n`;
+   const name=`${title.replace(/[^A-Za-z0-9]+/g,'_')}_record_${fileStamp(new Date(r.start))}.csv`;
    for(;;){
-    let n=null;try{n=await saveText(text,name)}catch(e){window.tbToast?.('Could not save: '+e.message)}
+    let n=null;try{n=await saveFile(name,['csv','txt'],make)}catch(e){window.tbToast?.('Could not save: '+e.message)}
     if(n){window.tbToast?.(`Recording saved: ${n} (${r.lines.length} lines)`);return}
     if(confirm(`The recording (${r.lines.length} lines) is not saved yet.\n\nOK = choose where to save it again\nCancel = discard the recording`))continue;
     window.tbToast?.('Recording discarded');return;

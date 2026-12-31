@@ -5,7 +5,6 @@
 <style>
 .hb-table{width:100%;border-collapse:collapse;font-size:13px}
 .hb-table th,.hb-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line,rgba(128,128,128,.25));vertical-align:top}
-.hb-table td.data{font-family:Consolas,monospace;font-size:12px;word-break:break-all;max-width:260px}
 .hb-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#888;margin-right:6px}
 .hb-dot.on{background:#2ecc71;box-shadow:0 0 6px #2ecc71}
 .hb-dot.off{background:#e74c3c}
@@ -15,7 +14,19 @@
 .hb-stats small{display:block;opacity:.75}
 .hb-stats strong{display:block;font-size:18px;margin-top:2px}
 .hb-warn{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(231,76,60,.12);color:#c0392b;font-size:12px}
-.hb-warn[hidden],.hb-pane[hidden]{display:none!important}
+.hb-warn[hidden],.hb-pane[hidden],.hb-sub[hidden],#hbMore[hidden]{display:none!important}
+.hb-row{display:flex;gap:10px;align-items:flex-end}
+.hb-row .field{flex:1 1 auto;margin-bottom:0}
+.hb-row .ghost{flex:0 0 auto;height:42px}
+.hb-dots{font-size:20px;line-height:1;padding:4px 12px;letter-spacing:1px}
+.hb-dots.on{background:var(--accent,#c9a34a);color:#111}
+#hbMore{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line,rgba(128,128,128,.35))}
+.hb-last{margin-top:12px;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:10px;padding:10px 12px}
+.hb-last-head{display:flex;justify-content:space-between;gap:10px;font-size:12px;opacity:.85;margin-bottom:6px}
+.hb-last-head b{opacity:1}
+.hb-last pre{margin:0;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-family:Consolas,monospace;font-size:12px}
+.hb-flash{animation:hbflash .8s ease-out}
+@keyframes hbflash{from{background:rgba(46,204,113,.25)}to{background:transparent}}
 @media (max-width:900px){.hb-stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 <script src="assets/js/settings.js"></script>
@@ -43,66 +54,79 @@
 
 <div class="transport-layout"><section class="transport-controls">
 
-<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="link"></i>1 &middot; Connect</h2><p id="hbModeHint">Choose the link, pick a saved device, press Connect.</p></div><span class="tag" id="hbModeTag">WIRELESS</span></div>
+<!-- ================= 1 · CONNECT ================= -->
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="link"></i>1 &middot; Connect</h2><p id="hbModeHint">Pick a saved device, press Connect.</p></div>
+ <span class="quick-tools"><span class="tag" id="hbModeTag">WIRELESS</span><button id="hbMoreBtn" class="ghost sm hb-dots" type="button" title="More settings" aria-expanded="false" aria-controls="hbMore">&#8942;</button></span></div>
 
-<!-- ===== WIRED ===== -->
+<!-- wired -->
 <div id="hbPaneWired" class="hb-pane" hidden>
-<div class="grid2">
- <div class="field"><label for="hbWPort">Saved port</label><select id="hbWPort"><option value="">No port allowed yet &mdash; press &ldquo;Add port&rdquo;</option></select><span class="hint">Ports this browser is allowed to use. The one saved on Connectivity is preselected.</span></div>
- <div class="field"><label for="hbBaud">Baud rate</label><select id="hbBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></div>
+ <div class="hb-row">
+  <div class="field"><label for="hbWPort">Saved port</label><select id="hbWPort"><option value="">No port allowed yet &mdash; press &ldquo;Add port&rdquo;</option></select></div>
+  <button id="hbAddPort" class="ghost" type="button">Add port</button>
+ </div>
 </div>
-<div class="actions"><button id="hbAddPort" class="ghost" type="button">Add port</button></div>
-</div>
-
-<!-- ===== BLUETOOTH ===== -->
+<!-- bluetooth -->
 <div id="hbPaneBt" class="hb-pane" hidden>
-<div class="field"><label for="hbBtDev">Saved Bluetooth device</label><select id="hbBtDev"></select><span class="hint" id="hbBtHint">Devices this browser remembers. &ldquo;Choose new device&hellip;&rdquo; opens the browser&rsquo;s Bluetooth list.</span></div>
-<div class="actions"><button id="hbBtChoose" class="ghost" type="button">Choose new device</button></div>
+ <div class="hb-row">
+  <div class="field"><label for="hbBtDev">Saved Bluetooth device</label><select id="hbBtDev"></select></div>
+  <button id="hbBtChoose" class="ghost" type="button">Choose new device</button>
+ </div>
+ <span class="hint" id="hbBtHint"></span>
 </div>
-
-<!-- ===== WIRELESS ===== -->
+<!-- wireless -->
 <div id="hbPaneWireless" class="hb-pane">
-<div class="field"><label for="hbDevice">Saved device</label><select id="hbDevice"><option value="">&mdash; none, enter the broker below &mdash;</option></select><span class="hint">From Devices &amp; profiles. Fills the broker, login and topic.</span></div>
-<div class="grid2">
- <div class="field"><label for="hbPreset">Broker</label><select id="hbPreset">
-  <option value="hivemq">Public &middot; HiveMQ</option>
-  <option value="emqx">Public &middot; EMQX</option>
-  <option value="custom">My own broker</option></select></div>
- <div class="field"><label for="hbTopic">Heartbeat topic</label><input id="hbTopic" placeholder="telemetry/bms/raw" autocomplete="off" spellcheck="false"></div>
-</div>
-<div class="grid3">
- <div class="field"><label for="hbScheme">Transport</label><select id="hbScheme"><option value="wss">WSS &middot; secure</option><option value="ws">WS</option></select></div>
- <div class="field"><label for="hbHost">Broker host</label><input id="hbHost" autocomplete="off"></div>
- <div class="field"><label for="hbPort">WebSocket port</label><input id="hbPort" type="number" min="1" max="65535"></div>
-</div>
-<div class="grid3">
- <div class="field"><label for="hbPath">Path</label><input id="hbPath" placeholder="/mqtt"></div>
- <div class="field"><label for="hbUser">Username</label><input id="hbUser" autocomplete="off"></div>
- <div class="field"><label for="hbPass">Password</label><input id="hbPass" type="password" autocomplete="new-password"></div>
-</div>
-<div class="field"><label>Broker URL</label><code id="hbUrl">&mdash;</code><span id="hbPortWarn" class="hb-warn" hidden></span></div>
+ <div class="field"><label for="hbDevice">Saved device</label><select id="hbDevice"><option value="">&mdash; none, set the broker under &#8942; &mdash;</option></select></div>
+ <span id="hbPortWarn" class="hb-warn" hidden></span>
 </div>
 
-<div class="grid2">
- <div class="field"><label for="hbFilter">Count as heartbeat in the table (wired / Bluetooth)</label><input id="hbFilter" placeholder="CALON$   (empty = the CALON$ heartbeat packet)" autocomplete="off" spellcheck="false"><span class="hint">The console always shows every line from the port.</span></div>
- <div class="field"><label for="hbOffline">Offline after (s)</label><input id="hbOffline" type="number" min="2" max="3600" value="30"></div>
+<div class="actions"><button id="hbConnect" type="button">Connect</button><button id="hbDisconnect" class="ghost" type="button" disabled>Disconnect</button><span class="status-inline">Status: <strong id="hbStatus" class="status muted">Not connected</strong></span></div>
+
+<!-- ⋮ more settings -->
+<div id="hbMore" hidden>
+ <div id="hbMoreWired" class="hb-sub" hidden>
+  <div class="field"><label for="hbBaud">Baud rate</label><select id="hbBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></div>
+ </div>
+ <div id="hbMoreWireless" class="hb-sub" hidden>
+  <div class="grid2">
+   <div class="field"><label for="hbPreset">Broker</label><select id="hbPreset"><option value="hivemq">Public &middot; HiveMQ</option><option value="emqx">Public &middot; EMQX</option><option value="custom">My own broker</option></select></div>
+   <div class="field"><label for="hbTopic">Heartbeat topic</label><input id="hbTopic" placeholder="telemetry/bms/raw" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <div class="grid3">
+   <div class="field"><label for="hbScheme">Transport</label><select id="hbScheme"><option value="wss">WSS &middot; secure</option><option value="ws">WS</option></select></div>
+   <div class="field"><label for="hbHost">Broker host</label><input id="hbHost" autocomplete="off"></div>
+   <div class="field"><label for="hbPort">WebSocket port</label><input id="hbPort" type="number" min="1" max="65535"></div>
+  </div>
+  <div class="grid3">
+   <div class="field"><label for="hbPath">Path</label><input id="hbPath" placeholder="/mqtt"></div>
+   <div class="field"><label for="hbUser">Username</label><input id="hbUser" autocomplete="off"></div>
+   <div class="field"><label for="hbPass">Password</label><input id="hbPass" type="password" autocomplete="new-password"></div>
+  </div>
+  <div class="field"><label>Broker URL</label><code id="hbUrl">&mdash;</code></div>
+  <div class="actions"><button id="hbCopyOta" class="ghost" type="button" title="Copy host, port, path and login from the wireless firmware settings">Copy firmware settings</button></div>
+ </div>
+ <div class="grid2">
+  <div class="field" id="hbFilterField"><label for="hbFilter">Count as heartbeat in the table (wired / Bluetooth)</label><input id="hbFilter" placeholder="CALON$   (empty = the CALON$ heartbeat packet)" autocomplete="off" spellcheck="false"><span class="hint">The console always shows every line from the port.</span></div>
+  <div class="field"><label for="hbOffline">Offline after (s)</label><input id="hbOffline" type="number" min="2" max="3600" value="30"></div>
+ </div>
+ <label class="checkrow"><input type="checkbox" id="hbAutoCsv" checked> Save a CSV file of everything received when I disconnect</label>
 </div>
-<div class="actions"><button id="hbConnect" type="button">Connect</button><button id="hbDisconnect" class="ghost" type="button" disabled>Disconnect</button><button id="hbCopyOta" class="ghost" type="button" title="Copy host, port, path and login from the wireless firmware settings">Copy firmware settings</button><span class="status-inline">Status: <strong id="hbStatus" class="status muted">Not connected</strong></span></div>
 </div>
 
-<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="master"></i>2 &middot; Devices</h2><p>One row per source, updated every second.</p></div><span class="quick-tools"><button id="hbCsv" class="ghost sm" type="button">CSV</button><button id="hbReset" class="ghost sm" type="button">Clear</button></span></div>
+<!-- ================= 2 · DEVICES ================= -->
+<div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="master"></i>2 &middot; Devices</h2><p>One row per station, updated every second.</p></div><span class="quick-tools"><button id="hbSaveNow" class="ghost sm" type="button" title="Save everything received so far in this session as CSV">Save session CSV</button><button id="hbCsv" class="ghost sm" type="button" title="Save this table as CSV">Table CSV</button><button id="hbReset" class="ghost sm" type="button">Clear</button></span></div>
 <div class="hb-stats">
- <div><small>Link</small><strong id="cBroker">Not connected</strong></div>
+ <div><small>Session time</small><strong id="cSession">&mdash;</strong></div>
  <div><small>Online</small><strong id="cOnline">0 / 0</strong></div>
- <div><small>Messages</small><strong id="cCount">0</strong></div>
+ <div><small>Heartbeats</small><strong id="cCount">0</strong></div>
  <div><small>Last heartbeat</small><strong id="cLast">&mdash;</strong></div>
 </div>
 <div style="overflow:auto"><table class="hb-table"><thead><tr><th>Status</th><th>Source</th><th>Last seen</th><th>Interval</th><th>Count</th><th>Size</th></tr></thead>
 <tbody id="hbRows"><tr><td colspan="6" class="hb-empty">No heartbeat yet. Connect, then wait for the device to send.</td></tr></tbody></table></div>
+<div class="hb-last" id="hbLastBox"><div class="hb-last-head"><span>Last heartbeat <b id="hbLastSrc">&mdash;</b></span><span id="hbLastTime">waiting for data&hellip;</span></div><pre id="hbLastData">&mdash;</pre></div>
 </div>
 
 </section>
-<aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2><i class="ic" data-ic="terminal"></i>Live messages</h2><p>Every heartbeat as it arrives.</p></div><span><label class="checkrow"><input type="checkbox" id="hbHex"> HEX</label> <button id="clearConsole" class="ghost" type="button">Clear</button></span></div>
+<aside class="transport-console"><div class="panel console-panel"><div class="panel-head"><div><h2><i class="ic" data-ic="terminal"></i>Live messages</h2><p>Every line from the port, as it arrives.</p></div><span><label class="checkrow"><input type="checkbox" id="hbHex"> HEX</label> <button id="clearConsole" class="ghost" type="button">Clear</button></span></div>
 <pre id="hbLog" class="live-console">Ready.</pre></div></aside></div>
 
 <div class="footer">TESTING BOOTLOADER &middot; heartbeat monitor &middot; read only, nothing is sent to the device</div>
