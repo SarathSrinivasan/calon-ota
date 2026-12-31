@@ -11,7 +11,7 @@
  /* lineFilter: on wired / Bluetooth the master also prints its debug (TX REQ,
   * AT commands, ...). Only lines containing this text are heartbeats.
   * The firmware heartbeat packet is "CALON$01,date,time,<station id>,...#". */
- const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',lineFilter:'CALON$',autoCsv:true,more:false};
+ const defaults={mode:'wireless',preset:'hivemq',...PRESETS.hivemq,username:'',password:'',topic:'telemetry/bms/raw',offlineAfter:30,hex:false,baud:'115200',lineFilter:'CALON$',more:false};
  const MODES={wired:'WIRED',bluetooth:'BLUETOOTH',wireless:'WIRELESS'};
  const $=id=>document.getElementById(id);
  const load=()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...defaults}}};
@@ -118,7 +118,7 @@
  function toForm(){
   $('hbPreset').value=cfg.preset;
   for(const [id,k] of Object.entries(FIELDS))$(id).value=cfg[k]??'';
-  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.lineFilter||'';$('hbAutoCsv').checked=cfg.autoCsv!==false;
+  $('hbOffline').value=cfg.offlineAfter;$('hbHex').checked=!!cfg.hex;$('hbFilter').value=cfg.lineFilter||'';
   const custom=cfg.preset==='custom';
   for(const id of ['hbScheme','hbHost','hbPort','hbPath'])$(id).disabled=!custom;
   refreshUrl();
@@ -126,7 +126,7 @@
  function fromForm(){
   for(const [id,k] of Object.entries(FIELDS))cfg[k]=$(id).value.trim();
   cfg.offlineAfter=Math.max(2,Number($('hbOffline').value)||30);
-  cfg.hex=$('hbHex').checked;cfg.lineFilter=$('hbFilter').value;cfg.baud=$('hbBaud').value;cfg.autoCsv=$('hbAutoCsv').checked;
+  cfg.hex=$('hbHex').checked;cfg.lineFilter=$('hbFilter').value;cfg.baud=$('hbBaud').value;
   save(cfg);refreshUrl();
  }
  function refreshUrl(){
@@ -216,10 +216,12 @@
    else if(auto)log('Session CSV was not saved (cancelled). Press “Save session CSV” to save it now.');
   }catch(e){toast('Could not save the CSV: '+e.message);log('Could not save the CSV: '+e.message)}
  }
+ /* Disconnect only ends the session (timer stops). Nothing is saved
+  * automatically: press "Save session CSV" when you want the file. */
  async function sessionEnd(){
   if(!session||session.end)return;
   session.end=new Date();renderSession();
-  if(cfg.autoCsv!==false&&session.rows.length)await saveSession(session,true);
+  if(session.rows.length)log(`Session ended: ${session.rows.length} lines. Press “Save session CSV” to save them.`);
  }
 
  /* live "Last heartbeat" box under the table */
@@ -423,7 +425,6 @@
    $('hbLastSrc').textContent='—';$('hbLastTime').textContent='waiting for data…';$('hbLastData').textContent='—';render()});
   $('hbCsv').addEventListener('click',csv);
   $('hbSaveNow').addEventListener('click',()=>saveSession(session,false));
-  $('hbAutoCsv').addEventListener('change',fromForm);
   $('hbMoreBtn').addEventListener('click',()=>{cfg.more=!cfg.more;save(cfg);applyMore()});
   applyMore();
   $('clearConsole').addEventListener('click',()=>{$('hbLog').textContent='Console cleared.'});
