@@ -435,9 +435,6 @@
   $('clearConsole').addEventListener('click',()=>{$('hbLog').textContent='Console cleared.'});
   setInterval(render,1000);
  });
- /* closing the page with received data that was not saved: ask first */
- window.addEventListener('beforeunload',e=>{
-  if(session&&session.rows.length&&!session.saved){e.preventDefault();e.returnValue='';return}
-  disconnectWireless(true,true);
- });
+ /* closing / reloading the page: no "Leave site?" question, just close the broker link */
+ window.addEventListener('beforeunload',()=>disconnectWireless(true,true));
 })();

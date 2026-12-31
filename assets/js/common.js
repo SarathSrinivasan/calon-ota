@@ -115,7 +115,6 @@
    recShow();recTimer=setInterval(recShow,1000);
    window.tbToast?.('Recording started. Press "Stop & save" when you are done.');
   };
-  window.addEventListener('beforeunload',e=>{if(rec&&rec.lines.length){e.preventDefault();e.returnValue=''}});
   let clear=panel.querySelector('#clearConsole,#clearLog');
   if(!(clear&&clear.closest('.panel')===panel)){
    /* this console had no Clear button of its own */
