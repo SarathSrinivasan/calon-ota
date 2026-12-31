@@ -295,7 +295,7 @@
  function render(){
   const body=$('hbRows'),now=Date.now(),limit=cfg.offlineAfter*1000;
   let on=0;
-  if(!devices.size){body.innerHTML='<tr><td colspan="7" class="hb-empty">No heartbeat yet. Connect, then wait for the device to send.</td></tr>'}
+  if(!devices.size){body.innerHTML='<tr><td colspan="6" class="hb-empty">No heartbeat yet. Connect, then wait for the device to send.</td></tr>'}
   else{
    body.textContent='';
    for(const r of [...devices.values()].sort((a,b)=>a.key.localeCompare(b.key))){
@@ -304,7 +304,7 @@
     const cell=(t,cls)=>{const td=document.createElement('td');if(cls)td.className=cls;td.textContent=t;tr.appendChild(td);return td};
     const st=cell('');const dot=document.createElement('i');dot.className='hb-dot '+(up?'on':'off');st.append(dot,up?'Online':'Offline');
     cell(r.key);cell(ago(now-r.last));cell(r.intervals.length?avg(r.intervals).toFixed(1)+' s':'—');
-    cell(String(r.count));cell(r.size+' B');cell(r.text,'data');
+    cell(String(r.count));cell(r.size+' B');          // full data is in Live messages
     body.appendChild(tr);
    }
   }
