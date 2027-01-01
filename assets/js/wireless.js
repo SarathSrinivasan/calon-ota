@@ -4,6 +4,18 @@
  let client=null, connected=false, subscribed=false, queue=[], connecting=null;
  const $=id=>document.getElementById(id);
  const url=()=>{const c=CFG();let path=c.path||'/mqtt';if(!path.startsWith('/'))path='/'+path;return `${c.scheme}://${c.host}:${c.port}${path}`};
+ /* MQTT topic filter match: "+" = one level, "#" = this level and everything below */
+ function topicMatches(filter,topic){
+  if(!filter)return false;if(filter===topic)return true;
+  const f=String(filter).split('/'),t=String(topic).split('/');
+  for(let i=0;i<f.length;i++){
+   if(f[i]==='#')return true;
+   if(i>=t.length)return false;
+   if(f[i]!=='+'&&f[i]!==t[i])return false;
+  }
+  return f.length===t.length;
+ }
+ const hasWildcard=s=>/[+#]/.test(String(s||''));
  const emit=msg=>{window.TBLog?.write(msg);document.dispatchEvent(new CustomEvent('tb:mqtt-log',{detail:msg}))};
  function setStatus(text,ok=false){connected=ok;for(const id of ['mqttConnection','mqttHeaderStatus']){const e=$(id);if(e){e.textContent=id==='mqttHeaderStatus'?`Wireless · ${text.toLowerCase()}`:text;e.className='status '+(ok?'good':'muted')}};const d=$('mqttDot');if(d)d.className='dot '+(ok?'good':'');document.dispatchEvent(new CustomEvent('tb:mqtt-state',{detail:{connected,text}}))}
  async function connect(){
@@ -32,7 +44,7 @@
     resolve();
    }));
    thisClient.on('message',(topic,payload)=>{
-    const val=payload.toString();if(topic!==c.statusTopic)return;
+    const val=payload.toString();if(!topicMatches(c.statusTopic,topic))return;   // + and # wildcards work
     queue.push({topic,value:val,time:Date.now()});if(queue.length>200)queue.shift();
     document.dispatchEvent(new CustomEvent('tb:mqtt-message',{detail:{topic,value:val,time:Date.now()}}));
     emit(`[DEVICE ${topic}] ${val}`);
@@ -47,6 +59,8 @@
  async function publish(payload){
   if(!connected||!client?.connected||!subscribed)throw Error('Connect the wireless link first.');
   const c=CFG();
+  /* a topic with + or # can only be listened to, never published to */
+  if(!c.rxTopic||hasWildcard(c.rxTopic))throw Error(`The publish topic "${c.rxTopic||''}" cannot contain + or #. On Devices & profiles set the Publish topic to one exact topic, e.g. calon/${c.deviceId}/ota/rx`);
   await new Promise((resolve,reject)=>client.publish(c.rxTopic,payload,{qos:Number(c.qos)||1,retain:false},e=>e?reject(e):resolve()));
  }
  function drain(){const q=queue;queue=[];return q}
