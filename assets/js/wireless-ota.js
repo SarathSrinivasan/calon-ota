@@ -1,13 +1,26 @@
 /* Wireless firmware update: the browser reaches the board's cellular modem
  * through the broker. The device acknowledges every block.
- *   PC -> device : BEGIN,<bytes>,<crc32>   DATA,<offset>,<hex>   END
- *   device -> PC : OTA_READY  BEGIN_OK  ACK,<next offset>  OTA_SUCCESS  OTA_FAILED
+ *   PC -> device : HELLO,<key>   BEGIN,<bytes>,<crc32>,<key>   DATA,<offset>,<hex>   END
+ *   device -> PC : OTA_READY,<version>  OTA_DENIED  BEGIN_OK  ACK,<next offset>
+ *                  OTA_SUCCESS  OTA_FAILED,<reason>
  * The target bootloader validates the image layout; the browser only checks
  * that the file can contain a Cortex-M vector table. */
 (() => {
   const $ = id => document.getElementById(id);
   const CHUNK = 512;
-  let busy = false, ready = false;
+  const KEY_STORE = 'tb.otaKey';
+  let busy = false, ready = false, deviceVersion = '';
+
+  // commands go to the device's exact topic: the profile publish topic, or
+  // calon/<device id>/ota/rx when the profile topic has a wildcard
+  function otaTopic() {
+    const c = TBSettings.load();
+    const t = String(c.rxTopic || '');
+    return (t && !/[+#]/.test(t)) ? t : `calon/${c.deviceId}/ota/rx`;
+  }
+  const otaKey = () => String($('otaKey')?.value || '').trim();
+  const publish = p => TBMQTT.publish(p, otaTopic());
+  const isFail = v => v.startsWith('OTA_FAILED') || v === 'OTA_DENIED';
 
   // ---------- transfer history ----------
   const audit = {};
@@ -49,7 +62,7 @@
   function setReady(on) {
     ready = !!on;
     const b = $('startMqttOta'), s = $('mqttReadyState');
-    if (s) { s.textContent = on ? 'Device ready · update enabled' : 'Waiting for the device to report ready'; s.className = 'status ' + (on ? 'good' : 'muted'); }
+    if (s) { s.textContent = on ? `Device ready${deviceVersion ? ' · firmware ' + deviceVersion : ''} · update enabled` : 'Waiting for the device to report ready'; s.className = 'status ' + (on ? 'good' : 'muted'); }
     if (b) {
       const valid = !!$('mqttBinFile')?.dataset.valid;
       b.disabled = !on || !valid || !window.TBMQTT?.isConnected?.() || busy;
@@ -84,13 +97,14 @@
   async function sendWithAck(payload, predicate, timeout = 15000, retries = 4) {
     for (let a = 1; a <= retries; a++) {
       TBMQTT.drain();
-      await TBMQTT.publish(payload);
+      await publish(payload);
       try {
-        const result = await TBMQTT.waitFor(predicate, timeout);
-        if (result === 'OTA_FAILED') throw Error('The device reported a failed update.');
+        const result = await TBMQTT.waitFor(v => isFail(v) || predicate(v), timeout);
+        if (result === 'OTA_DENIED') throw Object.assign(Error('The device refused the update key.'), { final: true });
+        if (result.startsWith('OTA_FAILED')) throw Object.assign(Error('The device reported a failed update: ' + (result.split(',')[1] || 'unknown')), { final: true });
         return result;
       } catch (e) {
-        if (a === retries) throw e;
+        if (e.final || a === retries) throw e;
         TBLog.write(`No acknowledgement; retry ${a + 1}/${retries}.`);
       }
     }
@@ -107,23 +121,22 @@
       const bytes = new Uint8Array(await f.arrayBuffer()), crc = validate(bytes), crcHex = crc.toString(16).toUpperCase().padStart(8, '0');
       auditBegin(f, bytes, crc);
       TBLog.write(`Wireless update started: ${bytes.length} bytes, CRC32 0x${crcHex}.`);
-      await sendWithAck(`BEGIN,${bytes.length},${crcHex}`, v => v === 'BEGIN_OK' || v === 'OTA_FAILED', 12000, 5);
+      await sendWithAck(`BEGIN,${bytes.length},${crcHex},${otaKey()}`, v => v === 'BEGIN_OK', 20000, 3);
       let offset = 0;
       while (offset < bytes.length) {
         const chunk = bytes.slice(offset, Math.min(offset + CHUNK, bytes.length)), next = offset + chunk.length;
         const hex = Array.from(chunk, x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
         state(`Sending ${Math.floor(next / bytes.length * 100)}%`);
-        const ack = await sendWithAck(`DATA,${offset},${hex}`, v => v === `ACK,${next}` || v === 'OTA_FAILED', 15000, 5);
-        if (ack === 'OTA_FAILED') throw Error('The device reported a failed update.');
+        await sendWithAck(`DATA,${offset},${hex}`, v => v === `ACK,${next}`, 15000, 3);
         offset = next;
         progress(Math.floor(offset / bytes.length * 100), `${Math.floor(offset / bytes.length * 100)}% · ${offset}/${bytes.length} bytes`);
       }
       state('Waiting for the final check in the device…');
-      const end = await sendWithAck('END', v => v === 'OTA_SUCCESS' || v === 'OTA_FAILED', 25000, 3);
-      if (end !== 'OTA_SUCCESS') throw Error('The device answered ' + end);
-      state('Done · the device confirmed the image');
+      await sendWithAck('END', v => v === 'OTA_SUCCESS', 25000, 3);
+      state('Done · the device restarts and installs the image');
       progress(100, '100% · confirmed by the device');
-      TBLog.write('The device confirmed the new firmware (staged and validated).');
+      TBLog.write('The device confirmed the new firmware (staged and validated). It restarts now; the bootloader installs it. The new version appears here when the device reports ready again (after its first heartbeat).');
+      deviceVersion = ''; ready = false;
       auditEnd('SUCCESS', 'Device confirmed the image (staging validation)');
     } catch (e) {
       state('Update failed');
@@ -141,9 +154,29 @@
     document.addEventListener('tb:mqtt-state', e => { if (!e.detail.connected) setReady(false); else setReady(ready); });
     document.addEventListener('tb:mqtt-message', e => {
       const v = String(e.detail.value || '').trim();
-      if (v === 'OTA_READY') { setReady(true); state('Device ready · update enabled'); TBLog.write('The device reported ready. The update button is enabled.'); }
-      else if (v === 'OTA_FAILED') { setReady(false); state('The device reported a failed update'); }
+      if (v.startsWith('OTA_READY')) {
+        const ver = v.split(',')[1] || '';
+        const first = !ready || ver !== deviceVersion;
+        deviceVersion = ver;
+        if (busy) return;
+        setReady(true); state('Device ready · update enabled');
+        if (first) TBLog.write(`The device reported ready${ver ? ' (firmware ' + ver + ')' : ''}. The update button is enabled.`);
+      }
+      else if (v === 'OTA_DENIED' && !busy) { setReady(false); state('The device refused the update key'); TBLog.write('The device refused the update key. Enter the key set in the firmware (EMQX_OTA_KEY).'); }
+      else if (v.startsWith('OTA_FAILED') && !busy) { setReady(false); state('The device reported a failed update'); }
     });
+
+    // update key: kept in this browser only
+    const keyInput = $('otaKey');
+    if (keyInput) {
+      keyInput.value = localStorage.getItem(KEY_STORE) || '';
+      keyInput.addEventListener('change', () => { localStorage.setItem(KEY_STORE, otaKey()); setReady(false); });
+    }
+    // ask the device to report ready (it answers only with the right key)
+    setInterval(() => {
+      if (busy || ready || !otaKey() || !window.TBMQTT?.isConnected?.()) return;
+      publish(`HELLO,${otaKey()}`).catch(e => TBLog.write('Wireless update: ' + e.message));
+    }, 3000);
     setReady(false);
   });
 })();

@@ -39,6 +39,7 @@
 <div id="devicePicker"></div><div class="field"><label>Target device</label><strong id="targetId">STM32G0B0_OTA_001</strong></div></div>
 
 <div class="panel"><div class="panel-head"><div><h2><i class="ic" data-ic="bolt"></i>3 · Firmware update</h2><p>The update is enabled only after the device reports ready.</p></div><span class="tag">DEVICE CONFIRMATION REQUIRED</span></div>
+<div class="field"><label>Update key</label><input id="otaKey" type="password" autocomplete="off" placeholder="Same key as EMQX_OTA_KEY in the firmware"><span class="hint">Kept in this browser only. The device answers ready only with the right key.</span></div>
 <div class="field"><label>Device readiness</label><strong id="mqttReadyState" class="status muted">Waiting for the device to report ready</strong></div>
 <div class="actions"><button id="startMqttOta" disabled>Update wirelessly</button><button id="clearLog" class="secondary">Clear console</button></div>
 <div class="progressline"><span>Transfer progress</span><b id="progressText">0%</b></div><progress id="progress" value="0" max="100"></progress>

@@ -56,12 +56,13 @@
   try{return await connecting}catch(e){TBSettings.releaseLink('wireless');throw e}finally{connecting=null}
  }
  function disconnect(){if(client){const c=client;client=null;connected=false;subscribed=false;c.end(true)}TBSettings.releaseLink('wireless');setStatus('Not connected');emit('Wireless link disconnected by the user')}
- async function publish(payload){
+ async function publish(payload,topicOverride){
   if(!connected||!client?.connected||!subscribed)throw Error('Connect the wireless link first.');
   const c=CFG();
+  const topic=topicOverride||c.rxTopic;
   /* a topic with + or # can only be listened to, never published to */
-  if(!c.rxTopic||hasWildcard(c.rxTopic))throw Error(`The publish topic "${c.rxTopic||''}" cannot contain + or #. On Devices & profiles set the Publish topic to one exact topic, e.g. calon/${c.deviceId}/ota/rx`);
-  await new Promise((resolve,reject)=>client.publish(c.rxTopic,payload,{qos:Number(c.qos)||1,retain:false},e=>e?reject(e):resolve()));
+  if(!topic||hasWildcard(topic))throw Error(`The publish topic "${topic||''}" cannot contain + or #. On Devices & profiles set the Publish topic to one exact topic, e.g. calon/${c.deviceId}/ota/rx`);
+  await new Promise((resolve,reject)=>client.publish(topic,payload,{qos:Number(c.qos)||1,retain:false},e=>e?reject(e):resolve()));
  }
  function drain(){const q=queue;queue=[];return q}
  async function waitFor(predicate,timeout=12000){
