@@ -326,7 +326,10 @@
     setStatus('Connected',true);log(`Connected. Listening on ${cfg.topic}`);
    });
   });
-  c.on('message',onMessage);
+ c.on('message', (topic, payload) => {
+    onMessage(topic, payload, false);
+});
+
   c.on('reconnect',()=>{
    if(client!==c)return;
    /* never reached the broker: stop after 3 tries and say why, instead of retrying forever */
