@@ -25,7 +25,7 @@
   };
 
   let image = null;        // {bytes, crc, target:'master'|'slave', version, name}
-  let busy = false;
+  let busy = false, flashing = false;
   let slaves = {};         // addr -> {mode, ver, crc, len}
   let selected = new Set();
 
@@ -180,7 +180,7 @@
     $('readDevice').disabled = !open || busy;
     $('runApp').disabled = !open || busy;
     $('flashBtn').disabled = !open || busy || !image || (image.target === 'slave' && selected.size === 0);
-    $('flashBtn').textContent = image ? `Flash ${image.target}` : 'Flash';
+    $('flashBtn').textContent = flashing ? 'Flashing…' : (image ? `Flash ${image.target}` : 'Flash');
     $('flashHint').textContent = !open ? (isBt() ? 'Connect Bluetooth first.' : 'Connect the wired port.') : !image ? 'Choose a firmware file.' :
       image.target === 'slave' ? (selected.size ? `Slaves ${[...selected].sort((a, b) => a - b).join(', ')} will be updated.` : 'Read device, then tick the slaves to update.') :
       'The master application will be updated.';
@@ -493,21 +493,32 @@
       startedAt: new Date(t0).toISOString(), result, evidence
     });
   }
+  /* Flash panel highlight: is-flashing while the firmware is being sent,
+   * is-done (green) or is-failed (red) for a few seconds afterwards. */
+  let flashMark = null;
+  function flashLook(kind) {
+    const p = document.querySelector('.flash-panel'); if (!p) return;
+    clearTimeout(flashMark);
+    p.classList.remove('is-flashing', 'is-done', 'is-failed');
+    if (kind) p.classList.add(kind);
+    if (kind === 'is-done' || kind === 'is-failed') flashMark = setTimeout(() => p.classList.remove(kind), 6000);
+  }
   const run = (name, f) => async () => {
     if (busy) return;
-    busy = true; refreshButtons();
+    busy = true; flashing = name === 'Flash'; refreshButtons();
+    if (flashing) flashLook('is-flashing');
     const t0 = Date.now();
     job = {};
     try {
       const what = await f();
       if (what) {
         state(`Done · ${what}`, 100); tbToast('Flash complete');
-        if (name === 'Flash') historyRecord('SUCCESS', what, t0);
-      }
+        if (name === 'Flash') { historyRecord('SUCCESS', what, t0); flashLook('is-done'); }
+      } else if (name === 'Flash') flashLook(null);
     } catch (e) {
       state(`${name} stopped`); log(`ERROR: ${e.message}`); tbToast(e.message);
-      if (name === 'Flash') historyRecord(/^Cancelled/.test(e.message) ? 'CANCELLED' : 'FAILED', e.message, t0);
-    } finally { busy = false; refreshButtons(); }
+      if (name === 'Flash') { historyRecord(/^Cancelled/.test(e.message) ? 'CANCELLED' : 'FAILED', e.message, t0); flashLook('is-failed'); }
+    } finally { busy = false; flashing = false; refreshButtons(); }
   };
 
   window.TBWiredOta = { analyse, crc32 };   // for tests / console use

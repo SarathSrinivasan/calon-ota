@@ -826,3 +826,22 @@ body[data-page="ota"] #fNote{margin-top:4px}
 }
 @media (max-width:1100px){.hero-modes{justify-content:flex-start}}
 @media (max-width:700px){.mode-links{grid-template-columns:1fr}.steps{grid-template-columns:1fr}}
+
+/* ---- Flash panel highlight (Firmware update, 4 · Flash) ----
+   is-flashing: firmware is being sent; is-done / is-failed: result for 6 s */
+.flash-panel{transition:box-shadow .3s,border-color .3s}
+.flash-panel.is-flashing{border-color:#d4a72c!important;animation:tbFlashGlow 1.4s ease-in-out infinite}
+.flash-panel.is-flashing #flashBtn{animation:tbFlashPulse 1s ease-in-out infinite;opacity:1;cursor:progress}
+.flash-panel.is-flashing #stateText{font-weight:700;color:#b7860f}
+.flash-panel.is-flashing #pctText{color:#b7860f;font-size:1.05em}
+.flash-panel.is-flashing progress{height:12px}
+.flash-panel.is-flashing progress::-webkit-progress-value{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 10px,transparent 10px 20px);background-size:28px 28px;animation:tbFlashStripes .8s linear infinite}
+.flash-panel.is-done{border-color:#27ae60!important;box-shadow:0 0 0 3px rgba(39,174,96,.35),0 0 22px rgba(39,174,96,.35)!important}
+.flash-panel.is-done #stateText,.flash-panel.is-done #pctText{color:#1e9e55;font-weight:700}
+.flash-panel.is-done progress::-webkit-progress-value{background:#27ae60}
+.flash-panel.is-failed{border-color:#c0392b!important;box-shadow:0 0 0 3px rgba(192,57,43,.35),0 0 22px rgba(192,57,43,.35)!important}
+.flash-panel.is-failed #stateText{color:#c0392b;font-weight:700}
+@keyframes tbFlashGlow{0%,100%{box-shadow:0 0 0 2px rgba(212,167,44,.35),0 0 10px rgba(212,167,44,.25)}50%{box-shadow:0 0 0 4px rgba(212,167,44,.6),0 0 28px rgba(212,167,44,.55)}}
+@keyframes tbFlashPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes tbFlashStripes{from{background-position:0 0}to{background-position:28px 0}}
+@media (prefers-reduced-motion:reduce){.flash-panel.is-flashing,.flash-panel.is-flashing #flashBtn,.flash-panel.is-flashing progress::-webkit-progress-value{animation:none}}
