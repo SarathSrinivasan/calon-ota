@@ -162,6 +162,7 @@
         setReady(true); state('Device ready · update enabled');
         if (first) TBLog.write(`The device reported ready${ver ? ' (firmware ' + ver + ')' : ''}. The update button is enabled.`);
       }
+      else if (v.startsWith('OTA_ERASING')) { state(`Device erasing ${v.split(',')[1] || ''} flash pages…`); TBLog.write('The device got BEGIN and is erasing its update area.'); }
       else if (v === 'OTA_DENIED' && !busy) { setReady(false); state('The device refused the update key'); TBLog.write('The device refused the update key. Enter the key set in the firmware (EMQX_OTA_KEY).'); }
       else if (v.startsWith('OTA_FAILED') && !busy) { setReady(false); state('The device reported a failed update'); }
     });
